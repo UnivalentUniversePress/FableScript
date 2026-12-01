@@ -1,0 +1,645 @@
+// Tetris. The rules are FableScript; JavaScript only draws and reads the keyboard.
+import { Option, Some, None } from "fable:option"
+import { Nat, Z, S } from "fable:nat"
+import { Vec, VNil, VCons } from "fable:vec"
+import { Fin, FZ, FS } from "fable:fin"
+import { Id, Refl } from "fable:id"
+import { arrayGetOr, arraySet } from "fable:array"
+
+foreign function announce(message : String) -{IO}-> Unit
+
+// 1. The board's size is part of its type ----------------------------------------
+
+const two : Nat = S(S(Z));
+const three : Nat = S(two);
+const four : Nat = S(three);
+const ten : Nat = S(S(S(S(S(S(four))))));
+function plus(a : Nat, b : Nat) -> Nat { return switch a { Z => b; S(k) => S(plus(k, b)); }; }
+const width : Nat = ten;
+const height : Nat = plus(ten, ten);
+
+data Kind { Bar | Square | Tee | Ess | Zed | Jay | Ell } has <Eq, Show>
+data Cell { Empty | Filled(kind : Kind) }
+
+function Line(w : Nat) -> Type { return Vec<Cell>[w]; }
+function Well(w : Nat, h : Nat) -> Type { return Vec<Line(w)>[h]; }
+
+// 2. Clearing lines cannot change the height -------------------------------------
+
+function blank(w : Nat) -> Line(w) {
+  return switch w { Z => VNil; S(k) => VCons(Empty, blank(k)); };
+}
+
+function filled(c : Cell) -> Bool { return switch c { Empty => false; Filled(k) => true; }; }
+
+function isFull<w : Nat>(line : Vec<Cell>[w]) -> Bool {
+  return switch line { VNil => true; VCons(c, rest) => filled(c) && isFull(rest); };
+}
+
+function isBlank<w : Nat>(line : Vec<Cell>[w]) -> Bool {
+  return switch line { VNil => true; VCons(c, rest) => !filled(c) && isBlank(rest); };
+}
+
+// Put a kept line under the blank lines that have collected above it.
+function settle<w : Nat, n : Nat>(line : Line(w), below : Vec<Line(w)>[n]) -> Vec<Line(w)>[S(n)] {
+  return switch below {
+    VNil => VCons(line, VNil);
+    VCons(top, rest) => isBlank(top) ? VCons(top, settle(line, rest)) : VCons(line, VCons(top, rest));
+  };
+}
+
+// n lines go in, n lines come out: forgetting the new blank line is a type error.
+function clearLines<h : Nat>(w : Nat, well : Vec<Line(w)>[h]) -> Vec<Line(w)>[h] {
+  return switch well {
+    VNil => VNil;
+    VCons(line, rest) => isFull(line) ? VCons(blank(w), clearLines(w, rest))
+                                      : settle(line, clearLines(w, rest));
+  };
+}
+
+function countFull<w : Nat, h : Nat>(well : Vec<Line(w)>[h]) -> Int {
+  return switch well {
+    VNil => 0;
+    VCons(line, rest) => (isFull(line) ? 1 : 0) + countFull(rest);
+  };
+}
+
+// 3. Looking up a cell: one bounds check, at the door ----------------------------
+
+// A `Fin[n]` is a position that exists in something of length n.
+function position(n : Nat, i : Int) -> Option<Fin[n]> {
+  return switch n {
+    Z => None;
+    S(k) => i === 0 ? Some(FZ) : next(position(k, i - 1));
+  };
+}
+function next<n : Nat>(p : Option<Fin[n]>) -> Option<Fin[S(n)]> {
+  return switch p { None => None; Some(i) => Some(FS(i)) };
+}
+
+// No "out of range" case: the types rule it out.
+function at<A, n : Nat>(i : Fin[n], xs : Vec<A>[n]) -> A {
+  return switch i {
+    FZ => switch xs { VCons(x, rest) => x; };
+    FS(j) => switch xs { VCons(x, rest) => at(j, rest); };
+  };
+}
+
+function update<A, n : Nat>(i : Fin[n], f : (A) -> A, xs : Vec<A>[n]) -> Vec<A>[n] {
+  return switch i {
+    FZ => switch xs { VCons(x, rest) => VCons(f(x), rest); };
+    FS(j) => switch xs { VCons(x, rest) => VCons(x, update(j, f, rest)); };
+  };
+}
+
+// 4. Every piece has four blocks -------------------------------------------------
+
+data Spot { At(x : Int, y : Int) }
+function Shape() -> Type { return Vec<Spot>[four]; }
+
+function shape(a : Spot, b : Spot, c : Spot, d : Spot) -> Shape() {
+  return VCons(a, VCons(b, VCons(c, VCons(d, VNil))));
+}
+
+function base(k : Kind) -> Shape() {
+  return switch k {
+    Bar    => shape(At(-1, 0), At(0, 0), At(1, 0), At(2, 0));
+    Square => shape(At(0, 0), At(1, 0), At(0, 1), At(1, 1));
+    Tee    => shape(At(-1, 0), At(0, 0), At(1, 0), At(0, 1));
+    Ess    => shape(At(0, 0), At(1, 0), At(-1, 1), At(0, 1));
+    Zed    => shape(At(-1, 0), At(0, 0), At(0, 1), At(1, 1));
+    Jay    => shape(At(-1, 0), At(0, 0), At(1, 0), At(1, 1));
+    Ell    => shape(At(-1, 0), At(0, 0), At(1, 0), At(-1, 1));
+  };
+}
+
+data Turn { North | East | South | West }
+function clockwise(t : Turn) -> Turn {
+  return switch t { North => East; East => South; South => West; West => North; };
+}
+
+function rotate<n : Nat>(spots : Vec<Spot>[n]) -> Vec<Spot>[n] {
+  return switch spots {
+    VNil => VNil;
+    VCons(s, rest) => switch s { At(x, y) => VCons(At(0 - y, x), rotate(rest)); };
+  };
+}
+
+// `eq` comes from `has <Eq>` on Kind: the square does not turn.
+function turned(k : Kind, t : Turn) -> Shape() {
+  return eq(k, Square) ? base(k) : switch t {
+    North => base(k);
+    East  => rotate(base(k));
+    South => rotate(rotate(base(k)));
+    West  => rotate(rotate(rotate(base(k))));
+  };
+}
+
+// 5. Theorems, checked by running the program at compile time --------------------
+
+// For every direction, four quarter turns come back to the start.
+function fourTurns(t : Turn) -> Id<Turn>[clockwise(clockwise(clockwise(clockwise(t)))), t] {
+  return switch t { North => Refl; East => Refl; South => Refl; West => Refl; };
+}
+
+// For every piece, four rotations give back the same four blocks.
+function fullCircle(k : Kind) -> Id<Shape()>[rotate(rotate(rotate(rotate(base(k))))), base(k)] {
+  return switch k {
+    Bar => Refl; Square => Refl; Tee => Refl; Ess => Refl; Zed => Refl; Jay => Refl; Ell => Refl;
+  };
+}
+
+// A unit test the compiler runs: a full bottom line disappears.
+const solid : Line(two) = VCons(Filled(Tee), VCons(Filled(Tee), VNil));
+const half : Line(two) = VCons(Filled(Ell), VCons(Empty, VNil));
+const fullLineGoes : Id<Well(two, two)>[
+  clearLines(two, VCons(half, VCons(solid, VNil))),
+  VCons(blank(two), VCons(half, VNil))
+] = Refl;
+
+// 6. The falling piece -----------------------------------------------------------
+
+data Piece { MkPiece(kind : Kind, turn : Turn, x : Int, y : Int) }
+
+// `!` over Option: if either lookup fails, the whole answer is None.
+function bind<A, B>(m : Option<A>, k : (A) -> Option<B>) -> Option<B> {
+  return switch m { None => None; Some(x) => k(x) };
+}
+function pure<A>(x : A) -> Option<A> { return Some(x); }
+
+function cellAt(well : Well(width, height), x : Int, y : Int) -> Option<Cell> {
+  const row = position(height, y)!;
+  const col = position(width, x)!;
+  return at(col, at(row, well));
+}
+
+function free(well : Well(width, height), x : Int, y : Int) -> Bool {
+  return switch cellAt(well, x, y) { None => false; Some(c) => !filled(c); };
+}
+
+function fitsAll<n : Nat>(well : Well(width, height), px : Int, py : Int, spots : Vec<Spot>[n]) -> Bool {
+  return switch spots {
+    VNil => true;
+    VCons(s, rest) => switch s {
+      At(x, y) => free(well, px + x, py + y) && fitsAll(well, px, py, rest);
+    };
+  };
+}
+
+function fits(well : Well(width, height), p : Piece) -> Bool {
+  return switch p { MkPiece(k, t, x, y) => fitsAll(well, x, y, turned(k, t)); };
+}
+
+function paintCell(well : Well(width, height), x : Int, y : Int, c : Cell) -> Well(width, height) {
+  return switch position(height, y) {
+    None => well;
+    Some(row) => switch position(width, x) {
+      None => well;
+      Some(col) => update(row, (line : Line(width)) => update(col, (old : Cell) => c, line), well);
+    };
+  };
+}
+
+function stamp<n : Nat>(well : Well(width, height), px : Int, py : Int, c : Cell,
+                        spots : Vec<Spot>[n]) -> Well(width, height) {
+  return switch spots {
+    VNil => well;
+    VCons(s, rest) => switch s {
+      At(x, y) => stamp(paintCell(well, px + x, py + y, c), px, py, c, rest);
+    };
+  };
+}
+
+function merge(well : Well(width, height), p : Piece) -> Well(width, height) {
+  return switch p { MkPiece(k, t, x, y) => stamp(well, x, y, Filled(k), turned(k, t)); };
+}
+
+// 7. An endless supply of pieces -------------------------------------------------
+
+codata Supply { kind : Kind, seed : Int, rest : Supply }
+
+function kindOf(n : Int) -> Kind {
+  return n === 0 ? Bar : n === 1 ? Square : n === 2 ? Tee : n === 3 ? Ess
+       : n === 4 ? Zed : n === 5 ? Jay : Ell;
+}
+
+function supply(s : Int) -> Supply = {
+  kind = kindOf((s / 65536) % 7),
+  seed = s,
+  rest = supply((s * 1103515245 + 12345) % 2147483648)
+}
+
+// Take exactly n pieces from the endless stream.
+function preview(n : Nat, s : Supply) -> Vec<Kind>[n] {
+  return switch n { Z => VNil; S(k) => VCons(s.kind, preview(k, s.rest)); };
+}
+
+// While type-checking, the compiler deals the first two pieces of seed 1.
+const opening : Id<Vec<Kind>[two]>[
+  preview(two, supply(1)),
+  VCons(Bar, VCons(Ess, VNil))
+] = Refl;
+
+// 8. Moves, and what they report -------------------------------------------------
+
+data Command { Left | Right | Rotate | Down | Drop }
+
+// Rules may report. They cannot draw, keep score, or touch anything else.
+effect Report { cleared(lines : Int) -> Unit; finished(over : Bool) -> Unit; }
+
+data Game { MkGame(well : Well(width, height), piece : Piece, upcoming : Int) }
+
+function spawn(k : Kind) -> Piece { return MkPiece(k, North, 4, 1); }
+
+function shifted(p : Piece, dx : Int, dy : Int) -> Piece {
+  return switch p { MkPiece(k, t, x, y) => MkPiece(k, t, x + dx, y + dy); };
+}
+
+function spun(p : Piece) -> Piece {
+  return switch p { MkPiece(k, t, x, y) => MkPiece(k, clockwise(t), x, y); };
+}
+
+// Move if the piece fits there, otherwise stay.
+function attempt(well : Well(width, height), here : Piece, there : Piece) -> Piece {
+  return fits(well, there) ? there : here;
+}
+
+function fall(well : Well(width, height), p : Piece, steps : Nat) -> Piece {
+  return switch steps {
+    Z => p;
+    S(k) => fits(well, shifted(p, 0, 1)) ? fall(well, shifted(p, 0, 1), k) : p;
+  };
+}
+
+// What a move leads to, and what there is to say about it.
+data Outcome { MkOutcome(game : Game, lines : Int, over : Bool) }
+
+function quietly(g : Game) -> Outcome { return MkOutcome(g, 0, false); }
+
+function land(well : Well(width, height), p : Piece, s : Int) -> Outcome {
+  const full = merge(well, p);
+  const after = clearLines(width, full);
+  const coming = supply(s);
+  const fresh = spawn(coming.kind);
+  const next = MkGame(after, fresh, coming.rest.seed);
+  return MkOutcome(next, countFull(full), !fits(after, fresh));
+}
+
+function decide(g : Game, linear c : Command) -> Outcome {
+  return switch g {
+    MkGame(well, p, s) => switch c {
+      Left   => quietly(MkGame(well, attempt(well, p, shifted(p, -1, 0)), s));
+      Right  => quietly(MkGame(well, attempt(well, p, shifted(p, 1, 0)), s));
+      Rotate => quietly(MkGame(well, attempt(well, p, spun(p)), s));
+      Down   => fits(well, shifted(p, 0, 1)) ? quietly(MkGame(well, shifted(p, 0, 1), s))
+                                             : land(well, p, s);
+      Drop   => land(well, fall(well, p, height), s);
+    };
+  };
+}
+
+// The one place where the rules speak.
+effect function step(g : Game, c : Command) -{Report}-> Game {
+  switch (decide(g, c)) {
+    MkOutcome(after, lines, over) => {
+      cleared(lines)!;
+      finished(over)!;
+      return after;
+    }
+  }
+}
+
+// 9. One set of rules, three handlers --------------------------------------------
+
+function withLines(o : Outcome, n : Int) -> Outcome {
+  return switch o { MkOutcome(g, lines, over) => MkOutcome(g, lines + n, over) };
+}
+function withOver(o : Outcome, over : Bool) -> Outcome {
+  return switch o { MkOutcome(g, lines, was) => MkOutcome(g, lines, over) };
+}
+function gameOf(o : Outcome) -> Game { return switch o { MkOutcome(g, lines, over) => g }; }
+
+// To play: let the rules finish, and collect everything they said.
+function played(g : Game, c : Command) -> Outcome {
+  return handle step(g, c) {
+    value after    => quietly(after);
+    cleared(n)     => withLines(resume({}), n);
+    finished(over) => withOver(resume({}), over)
+  };
+}
+
+// To plan: what is left after a drop? A drop that ends the game leaves nothing.
+function rehearse(g : Game) -> Option<Game> {
+  return handle step(g, Drop) {
+    value after    => Some(after);
+    cleared(n)     => resume({});
+    finished(over) => over ? None : resume({})
+  };
+}
+
+// To count: the first report is the answer, so the rules are never resumed.
+function dropClears(g : Game) -> Int {
+  return handle step(g, Drop) {
+    value after    => 0;
+    cleared(n)     => n;
+    finished(over) => resume({})
+  };
+}
+
+// 10. A player made of handlers --------------------------------------------------
+
+// What the planner needs to know about a column: how many lines have been
+// looked at, how tall its stack is, and how many gaps are buried in it.
+data Column { MkColumn(depth : Int, tall : Int, holes : Int) }
+
+function grow(cell : Cell, c : Column) -> Column {
+  return switch c {
+    MkColumn(depth, tall, holes) => switch cell {
+      Empty     => MkColumn(depth + 1, tall, holes);
+      Filled(k) => MkColumn(depth + 1, depth + 1, holes + (depth - tall));
+    };
+  };
+}
+
+// A line and its columns have the same width, so neither can run out first.
+function stack<w : Nat>(line : Vec<Cell>[w], below : Vec<Column>[w]) -> Vec<Column>[w] {
+  return switch line {
+    VNil => VNil;
+    VCons(cell, cells) => switch below {
+      VCons(c, rest) => VCons(grow(cell, c), stack(cells, rest));
+    };
+  };
+}
+
+function ground(w : Nat) -> Vec<Column>[w] {
+  return switch w { Z => VNil; S(k) => VCons(MkColumn(0, 0, 0), ground(k)); };
+}
+
+// One pass over the board, from the bottom line up.
+function columns<h : Nat>(w : Nat, well : Vec<Line(w)>[h]) -> Vec<Column>[w] {
+  return switch well { VNil => ground(w); VCons(line, rest) => stack(line, columns(w, rest)); };
+}
+
+// Height, buried gaps and an uneven top all make a board worse.
+function rate<n : Nat>(cols : Vec<Column>[n], previous : Option<Int>) -> Int {
+  return switch cols {
+    VNil => 0;
+    VCons(c, rest) => switch c {
+      MkColumn(depth, tall, holes) =>
+        51 * tall + 36 * holes + 18 * bump(previous, tall) + rate(rest, Some(tall));
+    };
+  };
+}
+
+function bump(previous : Option<Int>, tall : Int) -> Int {
+  return switch previous { None => 0; Some(p) => p > tall ? p - tall : tall - p; };
+}
+
+function cost(well : Well(width, height)) -> Int { return rate(columns(width, well), None); }
+
+function wellOf(g : Game) -> Well(width, height) { return switch g { MkGame(well, p, s) => well }; }
+
+// Rehearse a drop from here and judge it. None: it would end the game.
+function judge(g : Game) -> Option<Int> {
+  return switch rehearse(g) {
+    None => None;
+    Some(after) => Some(cost(wellOf(after)) - 76 * dropClears(g));
+  };
+}
+
+// 0, -1, 1, -2, 2, ... : nearer columns first, so ties need fewer moves.
+function offset(i : Int) -> Int { return i % 2 === 0 ? i / 2 : 0 - (i + 1) / 2; }
+
+function shiftBy(g : Game, dx : Int) -> Game {
+  let now = g;
+  for (let i = 0; i < dx; i = i + 1) { now = gameOf(played(now, Right)); }
+  for (let i = 0; i > dx; i = i - 1) { now = gameOf(played(now, Left)); }
+  return now;
+}
+
+const Plan : Type = { cost : Int, move : Command };
+
+// Try every turn and column, and answer with the first move towards the best.
+function suggest(g : Game) -> Command {
+  let best : Plan = { cost = 1000000, move = Drop };
+  let turnedGame = g;
+  for (let t = 0; t < 4; t = t + 1) {
+    for (let i = 0; i < 11; i = i + 1) {
+      const dx = offset(i);
+      switch (judge(shiftBy(turnedGame, dx))) {
+        None => {}
+        Some(c) => {
+          if (c < best.cost) {
+            const move = t > 0 ? Rotate : dx < 0 ? Left : dx > 0 ? Right : Drop;
+            best = { cost = c, move = move };
+          } else {}
+        }
+      }
+    }
+    turnedGame = gameOf(played(turnedGame, Rotate));
+  }
+  return best.move;
+}
+
+// 11. The border: parse JavaScript's numbers into types, once --------------------
+
+// The saved game is 208 numbers owned by JavaScript: 200 cells, then these.
+const kindSlot : Int = 200;
+const turnSlot : Int = 201;
+const xSlot : Int = 202;
+const ySlot : Int = 203;
+const seedSlot : Int = 204;
+const linesSlot : Int = 205;
+const scoreSlot : Int = 206;
+const overSlot : Int = 207;
+const wide : Int = 10;
+const levelSlot : Int = 200;
+const hintSlot : Int = 201;
+
+function code(k : Kind) -> Int {
+  return switch k {
+    Bar => 0; Square => 1; Tee => 2; Ess => 3; Zed => 4; Jay => 5; Ell => 6;
+  };
+}
+function cellCode(c : Cell) -> Int { return switch c { Empty => 0; Filled(k) => code(k) + 1; }; }
+function cellOf(n : Int) -> Cell { return n === 0 ? Empty : Filled(kindOf(n - 1)); }
+
+function turnCode(t : Turn) -> Int {
+  return switch t { North => 0; East => 1; South => 2; West => 3; };
+}
+function turnOf(n : Int) -> Turn {
+  return n === 1 ? East : n === 2 ? South : n === 3 ? West : North;
+}
+function commandCode(c : Command) -> Int {
+  return switch c { Left => 0; Right => 1; Rotate => 2; Down => 3; Drop => 4; };
+}
+function commandOf(n : Int) -> Option<Command> {
+  return n === 0 ? Some(Left) : n === 1 ? Some(Right) : n === 2 ? Some(Rotate)
+       : n === 3 ? Some(Down) : n === 4 ? Some(Drop) : None;
+}
+
+effect function read(state : Array<Int>, i : Int) -{IO}-> Int { return arrayGetOr(state, i, 0)!; }
+effect function write(state : Array<Int>, i : Int, v : Int) -{IO}-> Unit { arraySet(state, i, v)!; }
+
+// Reads exactly n cells: the result's type says so.
+effect function readLine(state : Array<Int>, from : Int, n : Nat) -{IO}-> Line(n) {
+  switch (n) {
+    Z => return VNil;
+    S(k) => {
+      const c = cellOf(read(state, from)!);
+      const rest = readLine(state, from + 1, k)!;
+      return VCons(c, rest);
+    }
+  }
+}
+
+effect function readWell(state : Array<Int>, from : Int, h : Nat) -{IO}-> Well(width, h) {
+  switch (h) {
+    Z => return VNil;
+    S(k) => {
+      const line = readLine(state, from, width)!;
+      const rest = readWell(state, from + wide, k)!;
+      return VCons(line, rest);
+    }
+  }
+}
+
+effect function writeLine<n : Nat>(out : Array<Int>, from : Int, line : Vec<Cell>[n]) -{IO}-> Unit {
+  switch (line) {
+    VNil => return {};
+    VCons(c, rest) => {
+      write(out, from, cellCode(c))!;
+      return writeLine(out, from + 1, rest)!;
+    }
+  }
+}
+
+effect function writeWell<h : Nat>(out : Array<Int>, from : Int, well : Vec<Line(width)>[h]) -{IO}-> Unit {
+  switch (well) {
+    VNil => return {};
+    VCons(line, rest) => {
+      writeLine(out, from, line)!;
+      return writeWell(out, from + wide, rest)!;
+    }
+  }
+}
+
+effect function load(state : Array<Int>) -{IO}-> Game {
+  const well = readWell(state, 0, height)!;
+  const k = kindOf(read(state, kindSlot)!);
+  const t = turnOf(read(state, turnSlot)!);
+  const x = read(state, xSlot)!;
+  const y = read(state, ySlot)!;
+  return MkGame(well, MkPiece(k, t, x, y), read(state, seedSlot)!);
+}
+
+effect function save(state : Array<Int>, g : Game) -{IO}-> Unit {
+  switch (g) {
+    MkGame(well, p, s) => {
+      writeWell(state, 0, well)!;
+      write(state, seedSlot, s)!;
+      switch (p) {
+        MkPiece(k, t, x, y) => {
+          write(state, kindSlot, code(k))!;
+          write(state, turnSlot, turnCode(t))!;
+          write(state, xSlot, x)!;
+          return write(state, ySlot, y)!;
+        }
+      }
+    }
+  }
+}
+
+// 12. What the live game does with the news --------------------------------------
+
+function points(lines : Int) -> Int {
+  return lines === 1 ? 100 : lines === 2 ? 300 : lines === 3 ? 500 : lines === 4 ? 800 : 0;
+}
+
+const Tally : Type = { lines : Int, score : Int };
+
+function reward(t : Tally, n : Int) -> Tally {
+  return { lines = t.lines + n, score = t.score + points(n) };
+}
+
+// Works on any record with a `lines` field, whatever else it holds.
+function level<r>(t : { lines : Int, ...r }) -> Int { return t.lines / 10 + 1; }
+
+effect function score(state : Array<Int>, n : Int) -{IO}-> Unit {
+  if (n === 0) { return {}; }
+  const lines = read(state, linesSlot)!;
+  const total = read(state, scoreSlot)!;
+  const now = reward({ lines = lines, score = total }, n);
+  write(state, linesSlot, now.lines)!;
+  write(state, scoreSlot, now.score)!;
+  return announce(n === 4 ? "Four lines at once!"
+                          : strcat("Level ", strcat(numToStr(level(now)), strcat(", lines cleared: ", numToStr(n)))))!;
+}
+
+effect function finish(state : Array<Int>) -{IO}-> Unit {
+  write(state, overSlot, 1)!;
+  return announce("Game over")!;
+}
+
+effect function run(state : Array<Int>, g : Game, c : Command) -{IO}-> Game {
+  switch (played(g, c)) {
+    MkOutcome(after, lines, over) => {
+      score(state, lines)!;
+      if (over) { finish(state)!; return after; }
+      return after;
+    }
+  }
+}
+
+// 13. What JavaScript may call ---------------------------------------------------
+
+effect function newGame(state : Array<Int>, seed : Int) -{IO}-> Unit {
+  // One step first: nearby seeds, such as two clock readings, then differ.
+  const first = supply(seed).rest;
+  for (let i = 0; i <= overSlot; i = i + 1) { write(state, i, 0)!; }
+  save(state, MkGame(readWell(state, 0, height)!, spawn(first.kind), first.rest.seed))!;
+  return announce("Go!")!;
+}
+
+effect function advance(state : Array<Int>, c : Command) -{IO}-> Unit {
+  const g = load(state)!;
+  const after = run(state, g, c)!;
+  return save(state, after)!;
+}
+
+effect function play(state : Array<Int>, command : Int) -{IO}-> Unit {
+  if (read(state, overSlot)! === 1) { return {}; }
+  switch (commandOf(command)) {
+    None => return {};
+    Some(c) => return advance(state, c)!;
+  }
+}
+
+// Leave in the screen array the move the planner would make now.
+effect function hint(state : Array<Int>, screen : Array<Int>) -{IO}-> Unit {
+  return write(screen, hintSlot, commandCode(suggest(load(state)!)))!;
+}
+
+function names<n : Nat>(kinds : Vec<Kind>[n]) -> String {
+  return switch kinds {
+    VNil => "";
+    VCons(k, rest) => strcat(show(k), strcat(" ", names(rest)));
+  };
+}
+
+// screen: 200 cells with the falling piece drawn in, then the level. The slot
+// after those holds the last hint.
+// The answer names the next three pieces.
+effect function paint(state : Array<Int>, screen : Array<Int>) -{IO}-> String {
+  const g = load(state)!;
+  const over = read(state, overSlot)!;
+  switch (g) {
+    MkGame(well, p, s) => {
+      writeWell(screen, 0, over === 1 ? well : merge(well, p))!;
+      write(screen, levelSlot, level({ lines = read(state, linesSlot)! }))!;
+      return names(preview(three, supply(s)));
+    }
+  }
+}
+
+foreign export { newGame, play, paint, hint }

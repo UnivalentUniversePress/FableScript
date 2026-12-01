@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FableScript demo: Tetris</title>
+<meta name="description" content="Tetris with its rules written in FableScript: the board's size, the pieces and the moves are checked by dependent types.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..700,50;1,9..144,300..700,50&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ------------------------------------------------------------------
+   Night-and-lantern palette. Dark-first: the book is read by lamplight.
+   ink     #0E1320  the ground: blue-black, never neutral grey
+   vellum  #E9E4D6  body text: warm paper, not white
+   lantern #E3A94B  what is DONE: amber, the chapters that are lit
+   path    #6CC4C8  what is NEXT: the one chapter on the path ahead
+   dusk    #8A91A6  muted text, sealed chapters
+   ------------------------------------------------------------------ */
+:root {
+  color-scheme: dark;
+  --ground:   #0E1320;
+  --surface:  #151C2D;
+  --raised:   #1C2438;
+  --rule:     #2A3350;
+  --text:     #E9E4D6;
+  --muted:    #8A91A6;
+  --lantern:  #E3A94B;
+  --lantern-soft: rgba(227,169,75,.14);
+  --path:     #6CC4C8;
+  --path-soft: rgba(108,196,200,.16);
+  --sealed:   #252E46;
+  --code-bg:  #0A0F1A;
+  --kw:  #E3A94B;
+  --ty:  #6CC4C8;
+  --cm:  #6B7390;
+  --num: #D98C7A;
+
+  --display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --ground:  #EEF0F5;
+    --surface: #FFFFFF;
+    --raised:  #F6F7FA;
+    --rule:    #D3D8E4;
+    --text:    #161C2C;
+    --muted:   #5A6278;
+    --lantern: #A5670E;
+    --lantern-soft: rgba(165,103,14,.12);
+    --path:    #1C7F86;
+    --path-soft: rgba(28,127,134,.12);
+    --sealed:  #DADFEA;
+    --code-bg: #141A2A;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground:  #EEF0F5;
+  --surface: #FFFFFF;
+  --raised:  #F6F7FA;
+  --rule:    #D3D8E4;
+  --text:    #161C2C;
+  --muted:   #5A6278;
+  --lantern: #A5670E;
+  --lantern-soft: rgba(165,103,14,.12);
+  --path:    #1C7F86;
+  --path-soft: rgba(28,127,134,.12);
+  --sealed:  #DADFEA;
+  --code-bg: #141A2A;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font: 400 17px/1.6 var(--body);
+  padding-inline: 20px;
+}
+.wrap { max-width: 1040px; margin-inline: auto; }
+.prose { max-width: 64ch; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--path); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 500; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: .88em; }
+/* JetBrains Mono would draw -> and => as arrow ligatures; keep them ASCII like the source.
+   A later `font` shorthand resets these, so pre.code and .code-head repeat them. */
+code, pre, .code-head { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.eyebrow {
+  font: 500 12px/1.2 var(--body);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---- top bar ---- */
+.bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding-block: 22px;
+}
+.mark { font: 600 22px/1 var(--display); letter-spacing: -.01em; text-decoration: none; }
+.mark em { font-style: italic; color: var(--lantern); font-weight: 500; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  font: 600 15px/1 var(--body);
+  padding: 13px 20px; border-radius: 999px;
+  text-decoration: none; border: 1px solid transparent;
+  transition: transform .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.btn[hidden] { display: none; }
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--lantern); color: #1A1204; }
+.btn-ghost { border-color: var(--rule); color: var(--text); }
+.btn-ghost:hover { border-color: var(--path); }
+.btn[aria-disabled="true"] { opacity: .75; cursor: default; }
+.btn[aria-disabled="true"]:hover { transform: none; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+/* ---- nav + alpha marks ---- */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.brand { display: flex; align-items: center; gap: 12px; }
+.tag { font: 600 11px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--path); border: 1px solid var(--path); border-radius: 999px; padding: 5px 9px; }
+.nav { display: flex; align-items: center; gap: 26px; font-size: 15px; }
+.nav a:not(.btn) { text-decoration: none; color: var(--muted); }
+.nav a:not(.btn):hover { color: var(--text); }
+
+/* ---- get the alpha ---- */
+.alpha { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 48px; margin-top: 36px; align-items: start; }
+.card { padding: 28px 30px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule); display: grid; gap: 14px; justify-items: start; }
+.card h3, .caveats h3 { font-size: 24px; }
+.card ul, .caveats ul { margin: 0; padding-left: 1.15em; display: grid; gap: 10px; }
+.card li::marker, .caveats li::marker { color: var(--lantern); }
+.caveats { display: grid; gap: 16px; padding-top: 28px; }
+
+/* ---- hero ---- */
+.hero {
+  display: grid; grid-template-columns: 1.25fr .75fr; gap: 48px; align-items: center;
+  padding-block: 56px 72px;
+}
+.hero h1 {
+  font-size: clamp(40px, 6.4vw, 76px);
+  line-height: 1.02; letter-spacing: -.025em;
+  font-variation-settings: "SOFT" 50, "opsz" 144;
+  margin-block: 18px 22px;
+}
+.hero h1 em { font-style: italic; color: var(--lantern); font-weight: 400; }
+.hero .lede { font-size: 19px; color: var(--text); opacity: .88; max-width: 52ch; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+
+.demo { min-width: 0; }
+.demo pre.code { font-size: 12px; padding: 20px 16px; }
+.demo figcaption { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.demo figcaption em { color: var(--lantern); }
+
+/* ---- sections ---- */
+section { padding-block: 64px; border-top: 1px solid var(--rule); }
+section > .wrap > h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.015em; margin-block: 10px 18px; }
+.sub { color: var(--muted); font-size: 17px; }
+
+/* ---- code teaser ---- */
+.teaser { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 8px; }
+.teaser > * { min-width: 0; }
+.teaser > .prose { max-width: none; }
+.teaser .sub { max-width: 64ch; }
+.teaser ol { margin: 22px 0 0; padding-left: 1.2em; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 48px; color: var(--text); }
+.teaser li::marker { color: var(--lantern); font-family: var(--display); font-weight: 600; }
+pre.code {
+  margin: 0; padding: 22px 24px; border-radius: 14px;
+  background: var(--code-bg); color: #DCD7C9;
+  font: 400 13.5px/1.65 var(--mono);
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;  /* after `font`, which resets them */
+  overflow-x: auto; border: 1px solid var(--rule);
+}
+pre.code .k { color: #E3A94B; }
+pre.code .t { color: #6CC4C8; }
+pre.code .c { color: #6B7390; font-style: italic; }
+pre.code .n { color: #D98C7A; }
+pre.code .s { color: #B9C98A; }
+pre.code .e { color: #F08C7E; }
+.code-head a { color: var(--path); }
+.code-head { display: flex; justify-content: space-between; font: 500 12px/1 var(--mono); color: var(--muted); margin-bottom: 10px; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+/* ---- ideas ---- */
+.ideas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px 56px; margin-top: 36px; }
+.idea h3 { font-size: 24px; margin-bottom: 8px; }
+.idea h3 code { color: var(--path); font-size: .8em; }
+.idea p { color: var(--text); opacity: .85; }
+
+/* ---- features ---- */
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; margin-top: 36px; }
+.fgroup h3 { font-size: 21px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); margin-bottom: 14px; }
+.fgroup ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.fgroup li { font-size: 15.5px; line-height: 1.5; padding-left: 18px; position: relative; }
+.fgroup li::before { content: ""; position: absolute; left: 0; top: .62em; width: 7px; height: 7px; border-radius: 2px; background: var(--lantern); }
+.fgroup li code { color: var(--path); }
+.fgroup li span { color: var(--muted); }
+
+/* ---- progress ---- */
+.tally { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; margin-block: 8px 28px; }
+.tally .big {
+  font: 400 clamp(64px, 11vw, 120px)/.9 var(--display);
+  font-variation-settings: "opsz" 144;
+  color: var(--lantern); letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+}
+.tally .of { font: 400 clamp(22px, 3vw, 32px)/1 var(--display); color: var(--muted); }
+.tally .of b { color: var(--text); font-weight: 500; }
+
+.spine {
+  display: flex; flex-wrap: wrap; gap: 14px 18px;
+  padding: 26px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule);
+}
+.part { display: grid; gap: 8px; }
+.part .label { font: 500 11px/1 var(--body); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+.cells { display: flex; flex-wrap: wrap; gap: 5px; }
+.cell {
+  width: 22px; height: 30px; border-radius: 3px;
+  background: var(--sealed); position: relative;
+}
+.cell.done { background: var(--lantern); }
+.cell.next { background: var(--path); box-shadow: 0 0 0 3px var(--path-soft); animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px var(--path-soft); } }
+@media (prefers-reduced-motion: reduce) { .cell.next { animation: none; } .btn { transition: none; } }
+.part.sealed .cells { max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 16px; font-size: 14px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 12px; height: 16px; border-radius: 2px; display: inline-block; }
+
+/* ---- now building ---- */
+.now {
+  margin-top: 40px; padding: 30px 32px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--path-soft), transparent 70%), var(--surface);
+  border: 1px solid var(--path);
+  display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; align-items: start;
+}
+.now .num { font: 400 64px/1 var(--display); color: var(--path); font-variant-numeric: tabular-nums; grid-row: span 3; }
+.now h3 { font-size: 30px; }
+.now .eyebrow { color: var(--path); }
+.now p { max-width: 62ch; opacity: .9; }
+
+/* ---- the chapters so far ---- */
+.parts-done { display: grid; gap: 0; margin-top: 28px; border-top: 1px solid var(--rule); }
+details { border-bottom: 1px solid var(--rule); }
+summary {
+  list-style: none; cursor: pointer;
+  display: grid; grid-template-columns: 70px 1fr auto; gap: 16px; align-items: baseline;
+  padding-block: 18px;
+}
+summary::-webkit-details-marker { display: none; }
+summary .roman { font: italic 500 22px/1 var(--display); color: var(--lantern); }
+summary .pname { font: 500 21px/1.25 var(--display); }
+summary .count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+summary .count::after { content: " +"; color: var(--lantern); }
+details[open] summary .count::after { content: " −"; }
+details .blurb { color: var(--muted); padding-left: 86px; margin-bottom: 12px; max-width: 72ch; }
+details ol { list-style: none; margin: 0 0 22px; padding-left: 86px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 32px; }
+details li { display: grid; grid-template-columns: 34px 1fr; font-size: 16px; }
+details li .ch { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; padding-top: 1px; }
+details li.is-next { color: var(--path); }
+
+.ahead {
+  margin-top: 28px; padding: 24px 28px; border-radius: 16px; border: 1px dashed var(--rule);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; align-items: center;
+}
+.ahead p { max-width: 58ch; color: var(--muted); }
+.ahead strong { color: var(--text); font-weight: 500; }
+
+/* ---- join ---- */
+.join { text-align: left; }
+.join .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+footer { padding-block: 36px 48px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+@media (max-width: 860px) {
+  .alpha { grid-template-columns: 1fr; }
+  .nav .wide { display: none; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .teaser ol { grid-template-columns: 1fr; }
+  .ideas { grid-template-columns: 1fr; gap: 28px; }
+  .features { grid-template-columns: 1fr 1fr; gap: 32px; }
+  details ol { grid-template-columns: 1fr; padding-left: 0; }
+  details .blurb { padding-left: 0; }
+  summary { grid-template-columns: 48px 1fr auto; }
+}
+@media (max-width: 520px) {
+  body { font-size: 16px; padding-inline: 16px; }
+  .bar .btn { padding: 10px 14px; font-size: 14px; }
+  .spine { padding: 18px 14px; }
+  .cell { width: 16px; height: 24px; }
+  .now { grid-template-columns: 1fr; padding: 24px 20px; }
+  .now .num { grid-row: auto; font-size: 48px; }
+  .features { grid-template-columns: 1fr; }
+}
+
+/* ---- tetris ---- */
+.intro { padding-block: 20px 24px; }
+.intro h1 { font-size: clamp(32px, 5vw, 54px); letter-spacing: -.02em; margin-block: 10px 12px; }
+.game { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; padding-bottom: 32px; align-items: flex-start; }
+#board { width: min(300px, 100%, max(220px, calc((100vh - 330px) / 2))); aspect-ratio: 1 / 2; height: auto; background: var(--code-bg); border: 1px solid var(--rule); border-radius: 12px; }
+.side { display: grid; gap: 16px; width: min(300px, 100%); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.stats div { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 10px 12px; }
+.stats dt { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.stats dd { margin: 4px 0 0; font: 500 26px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.stats .next { grid-column: 1 / -1; }
+.stats .next dd { font-size: 19px; }
+.side button[aria-pressed="true"] { border-color: var(--lantern); color: var(--lantern); }
+.side .row.help { grid-template-columns: 1fr 1fr; }
+.cards { margin-top: 32px; }
+.note { max-width: 62ch; margin: 0 auto 56px; padding: 16px 20px; border: 1px solid var(--rule); border-left: 4px solid var(--lantern); border-radius: 12px; background: var(--surface); font-size: 15px; }
+.note p { margin: 0; }
+.note b { color: var(--lantern); font-weight: 600; }
+.proof pre.code:has(.e) { white-space: pre-wrap; overflow-wrap: anywhere; }
+#message { min-height: 1.6em; color: var(--lantern); }
+.keys, .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.side button { font: 600 15px/1 var(--body); padding: 14px 8px; border-radius: 10px; border: 1px solid var(--rule); background: var(--surface); color: var(--text); cursor: pointer; touch-action: manipulation; }
+.side button.main { background: var(--lantern); color: #1A1204; border-color: transparent; }
+.keys .wideKey { grid-column: span 2; }
+.hint { font-size: 14px; color: var(--muted); }
+.lesson pre.code { font-size: 12.5px; }
+.lesson { display: grid; grid-template-columns: minmax(0, .6fr) minmax(0, 1.4fr); gap: 20px 40px; padding-block: 36px; border-top: 1px solid var(--rule); }
+.lesson > * { min-width: 0; }
+.lesson h3 { font-size: 26px; margin-bottom: 10px; }
+.proof { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.try { font-size: 15px; }
+.try b { color: var(--lantern); font-weight: 600; }
+.list { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px 32px; }
+.list li { display: grid; gap: 4px; align-content: start; }
+.list span { font-size: 15px; color: var(--muted); }
+details.src { border: 0; margin-top: 20px; }
+details.src summary { display: inline-block; cursor: pointer; color: var(--path); padding: 0 0 14px; }
+@media (max-width: 860px) { .lesson { grid-template-columns: minmax(0, 1fr); } .list { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .list { grid-template-columns: 1fr; } }
+@media (max-width: 520px) {
+  /* a phone shows the board and the move buttons together */
+  .game { gap: 12px; }
+  #board { width: min(180px, 100%); }
+  .intro { padding-block: 4px 12px; }
+  .side .keys { order: -1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <span class="brand"><a class="mark" href="../../index.html">Fable<em>Script</em></a><span class="tag">Alpha</span></span>
+    <a class="btn btn-ghost" href="../../index.html">Back to the page</a>
+  </header>
+  <div class="intro">
+    <p class="eyebrow">Live demo</p>
+    <h1>Tetris, with rules the compiler checks</h1>
+    <p class="sub prose">Every rule is FableScript; JavaScript draws and reads the keys. About the code:
+      <a href="#types">types</a>, <a href="#handlers">effect handlers</a>, <a href="#stream">codata</a>.</p>
+  </div>
+  <noscript><p>This game needs JavaScript.</p></noscript>
+  <main class="game">
+    <canvas id="board" width="300" height="600" aria-label="Tetris board"></canvas>
+    <div class="side">
+      <dl class="stats">
+        <div><dt>Score</dt><dd id="score">0</dd></div>
+        <div><dt>Lines</dt><dd id="lines">0</dd></div>
+        <div><dt>Level</dt><dd id="level">1</dd></div>
+        <div class="next"><dt>Next three</dt><dd id="next">-</dd></div>
+      </dl>
+      <p id="message" aria-live="polite">Press Start.</p>
+      <div class="row">
+        <button type="button" class="main" id="start">Start</button>
+        <button type="button" id="pause">Pause</button>
+      </div>
+      <div class="row help">
+        <button type="button" id="hint">Hint</button>
+        <button type="button" id="auto" aria-pressed="false">Autoplay</button>
+      </div>
+      <div class="keys" aria-label="Moves">
+        <button type="button" data-move="0">Left</button>
+        <button type="button" data-move="2">Turn</button>
+        <button type="button" data-move="1">Right</button>
+        <button type="button" data-move="3">Down</button>
+        <button type="button" class="wideKey" data-move="4">Drop</button>
+      </div>
+      <p class="hint">Keys: arrows to move, up to turn, space to drop, P to pause.</p>
+    </div>
+  </main>
+  <aside class="note">
+    <p><b>Overengineered on purpose.</b> This game is a demonstration that puts as many FableScript
+      features as it can into one small program. It isn't how you have to write a game, and your own
+      code needn't carry this much machinery. Use the parts that earn their place.</p>
+  </aside>
+</div>
+
+<section id="types">
+  <div class="wrap">
+    <p class="eyebrow">Dependent types at work</p>
+    <h2>Mistakes this game cannot ship with</h2>
+    <p class="sub prose">An ordinary type says a board is a list of lists. A dependent type can say it
+      is twenty lines of ten cells, and hold every function to that. Each example below was broken on
+      purpose, and each message is the compiler's, shortened where marked with an ellipsis or cut after
+      the main sentence.</p>
+    <div style="margin-top:32px">
+      <article class="lesson">
+        <div><h3>The board cannot change height</h3><p><code>Vec&lt;Line(w)&gt;[h]</code> is a list of exactly <code>h</code> lines. <code>clearLines</code> takes <code>h</code> of them and must return <code>h</code>. Removing a full line without adding a blank one is not a bug you find by playing. It does not compile.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// n lines go in, n lines come out: forgetting the new blank line is a type error.</span>
+<span class="k">function</span> clearLines&lt;h : <span class="t">Nat</span>&gt;(w : <span class="t">Nat</span>, well : <span class="t">Vec</span>&lt;<span class="t">Line</span>(w)&gt;[h]) -&gt; <span class="t">Vec</span>&lt;<span class="t">Line</span>(w)&gt;[h] {
+  <span class="k">return</span> <span class="k">switch</span> well {
+    VNil =&gt; VNil;
+    VCons(line, rest) =&gt; isFull(line) ? VCons(blank(w), clearLines(w, rest))
+                                      : settle(line, clearLines(w, rest));
+  };
+}</pre>
+          <p class="try"><b>Break it:</b> drop the new blank line, writing <code>isFull(line) ? clearLines(w, rest)</code>.</p>
+<pre class="code"><span class="e">type error: cannot unify Vec&lt;Line(w)&gt;[m] with Vec&lt;Line(w)&gt;[S(m)]</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>Every piece has four blocks</h3><p>A <code>Shape</code> is a vector whose length is <code>four</code>. <code>rotate</code> works on any length <code>n</code> and promises the same <code>n</code> back, so turning a piece can't lose a block either.</p></div>
+        <div class="proof">
+<pre class="code"><span class="k">function</span> <span class="t">Shape</span>() -&gt; <span class="t">Type</span> { <span class="k">return</span> <span class="t">Vec</span>&lt;<span class="t">Spot</span>&gt;[four]; }
+
+<span class="k">function</span> shape(a : <span class="t">Spot</span>, b : <span class="t">Spot</span>, c : <span class="t">Spot</span>, d : <span class="t">Spot</span>) -&gt; <span class="t">Shape</span>() {
+  <span class="k">return</span> VCons(a, VCons(b, VCons(c, VCons(d, VNil))));
+}
+
+<span class="k">function</span> rotate&lt;n : <span class="t">Nat</span>&gt;(spots : <span class="t">Vec</span>&lt;<span class="t">Spot</span>&gt;[n]) -&gt; <span class="t">Vec</span>&lt;<span class="t">Spot</span>&gt;[n] {
+  <span class="k">return</span> <span class="k">switch</span> spots {
+    VNil =&gt; VNil;
+    VCons(s, rest) =&gt; <span class="k">switch</span> s { At(x, y) =&gt; VCons(At(<span class="n">0</span> - y, x), rotate(rest)); };
+  };
+}</pre>
+          <p class="try"><b>Break it:</b> give the <code>Tee</code> only three blocks.</p>
+<pre class="code"><span class="e">type error: cannot unify Vec&lt;Spot&gt;[Z] with Vec&lt;Spot&gt;[S(Z)]</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>Rows and columns can't be swapped</h3><p>A <code>Fin[n]</code> is a position that exists in something of length <code>n</code>. <code>at</code> has no out-of-range case. The one bounds check is <code>position</code>, where an ordinary <code>Int</code> becomes a position or <code>None</code>. The board is 10 wide and 20 high, so a row position doesn't fit a line.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// A `Fin[n]` is a position that exists in something of length n.</span>
+<span class="k">function</span> position(n : <span class="t">Nat</span>, i : <span class="t">Int</span>) -&gt; <span class="t">Option</span>&lt;<span class="t">Fin</span>[n]&gt; {
+  <span class="k">return</span> <span class="k">switch</span> n {
+    Z =&gt; None;
+    S(k) =&gt; i === <span class="n">0</span> ? Some(FZ) : next(position(k, i - <span class="n">1</span>));
+  };
+}
+<span class="k">function</span> next&lt;n : <span class="t">Nat</span>&gt;(p : <span class="t">Option</span>&lt;<span class="t">Fin</span>[n]&gt;) -&gt; <span class="t">Option</span>&lt;<span class="t">Fin</span>[S(n)]&gt; {
+  <span class="k">return</span> <span class="k">switch</span> p { None =&gt; None; Some(i) =&gt; Some(FS(i)) };
+}
+
+<span class="c">// No "out of range" case: the types rule it out.</span>
+<span class="k">function</span> at&lt;A, n : <span class="t">Nat</span>&gt;(i : <span class="t">Fin</span>[n], xs : <span class="t">Vec</span>&lt;A&gt;[n]) -&gt; A {
+  <span class="k">return</span> <span class="k">switch</span> i {
+    FZ =&gt; <span class="k">switch</span> xs { VCons(x, rest) =&gt; x; };
+    FS(j) =&gt; <span class="k">switch</span> xs { VCons(x, rest) =&gt; at(j, rest); };
+  };
+}
+
+<span class="k">function</span> cellAt(well : <span class="t">Well</span>(width, height), x : <span class="t">Int</span>, y : <span class="t">Int</span>) -&gt; <span class="t">Option</span>&lt;<span class="t">Cell</span>&gt; {
+  <span class="k">const</span> row = position(height, y)!;
+  <span class="k">const</span> col = position(width, x)!;
+  <span class="k">return</span> at(col, at(row, well));
+}</pre>
+          <p class="try"><b>Break it:</b> index the line with the row, <code>at(row, at(row, well))</code>.</p>
+<pre class="code"><span class="e">type error: cannot unify Line(width) (that is, Vec&lt;Cell&gt;[…])
+with Vec&lt;Cell&gt;[height] (that is, Vec&lt;Cell&gt;[…])</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>Theorems about the game</h3><p>A type can state an equation, and a function of that type is a proof of it. <code>fourTurns</code> proves that four quarter turns return every direction to where it started. The compiler checks each case by running <code>clockwise</code>.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// For every direction, four quarter turns come back to the start.</span>
+<span class="k">function</span> fourTurns(t : <span class="t">Turn</span>) -&gt; <span class="t">Id</span>&lt;<span class="t">Turn</span>&gt;[clockwise(clockwise(clockwise(clockwise(t)))), t] {
+  <span class="k">return</span> <span class="k">switch</span> t { North =&gt; Refl; East =&gt; Refl; South =&gt; Refl; West =&gt; Refl; };
+}</pre>
+          <p class="try"><b>Break it:</b> make <code>South</code> turn to <code>North</code>.</p>
+<pre class="code"><span class="e">type error: cannot unify Id&lt;Turn&gt;[…, …] (that is, Id&lt;Turn&gt;[East, East], …)
+with Id&lt;Turn&gt;[…, North] (that is, Id&lt;Turn&gt;[East, North], …)</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>A test the compiler runs</h3><p>On a two-by-two board, clearing the full bottom line must let the line above fall. This is a constant whose type is the expected result, so a wrong answer stops the build. No test runner is involved.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// A unit test the compiler runs: a full bottom line disappears.</span>
+<span class="k">const</span> solid : <span class="t">Line</span>(two) = VCons(Filled(Tee), VCons(Filled(Tee), VNil));
+<span class="k">const</span> half : <span class="t">Line</span>(two) = VCons(Filled(Ell), VCons(Empty, VNil));
+<span class="k">const</span> fullLineGoes : <span class="t">Id</span>&lt;<span class="t">Well</span>(two, two)&gt;[
+  clearLines(two, VCons(half, VCons(solid, VNil))),
+  VCons(blank(two), VCons(half, VNil))
+] = Refl;</pre>
+          <p class="try"><b>Break it:</b> let a kept line stay on top, writing <code>VCons(line, clearLines(w, rest))</code>.</p>
+<pre class="code"><span class="e">type error: cannot unify Id&lt;Well(two, two)&gt;[clearLines…, clearLines…]
+with Id&lt;Well(two, two)&gt;[clearLines…, VCons…]</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>The rules can't touch the screen</h3><p>The rules are pure functions: <code>land</code> takes a board and a piece and answers with what happens. Its type has no effect row, so it can't draw, announce or keep score.</p></div>
+        <div class="proof">
+<pre class="code"><span class="k">function</span> land(well : <span class="t">Well</span>(width, height), p : <span class="t">Piece</span>, s : <span class="t">Int</span>) -&gt; <span class="t">Outcome</span> {
+  <span class="k">const</span> full = merge(well, p);
+  <span class="k">const</span> after = clearLines(width, full);
+  <span class="k">const</span> coming = supply(s);
+  <span class="k">const</span> fresh = spawn(coming.kind);
+  <span class="k">const</span> next = MkGame(after, fresh, coming.rest.seed);
+  <span class="k">return</span> MkOutcome(next, countFull(full), !fits(after, fresh));
+}</pre>
+          <p class="try"><b>Break it:</b> call <code>announce("cheat")!</code> from <code>land</code>.</p>
+<pre class="code"><span class="e">type error: effect `-{IO}-&gt;` is performed but is not in the ambient effect row `-{}-&gt;`</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>No forgotten move</h3><p>A <code>switch</code> has to answer every case. Add a command and the compiler lists the places that don't handle it yet.</p></div>
+        <div class="proof">
+<pre class="code"><span class="k">function</span> decide(g : <span class="t">Game</span>, <span class="k">linear</span> c : <span class="t">Command</span>) -&gt; <span class="t">Outcome</span> {
+  <span class="k">return</span> <span class="k">switch</span> g {
+    MkGame(well, p, s) =&gt; <span class="k">switch</span> c {
+      Left   =&gt; quietly(MkGame(well, attempt(well, p, shifted(p, -<span class="n">1</span>, <span class="n">0</span>)), s));
+      Right  =&gt; quietly(MkGame(well, attempt(well, p, shifted(p, <span class="n">1</span>, <span class="n">0</span>)), s));
+      Rotate =&gt; quietly(MkGame(well, attempt(well, p, spun(p)), s));
+      Down   =&gt; fits(well, shifted(p, <span class="n">0</span>, <span class="n">1</span>)) ? quietly(MkGame(well, shifted(p, <span class="n">0</span>, <span class="n">1</span>), s))
+                                             : land(well, p, s);
+      Drop   =&gt; land(well, fall(well, p, height), s);
+    };
+  };
+}</pre>
+          <p class="try"><b>Break it:</b> delete the <code>Rotate</code> arm.</p>
+<pre class="code"><span class="e">coverage error: switch is not exhaustive: missing case Rotate</span></pre>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="handlers">
+  <div class="wrap">
+    <p class="eyebrow">Effect handlers</p>
+    <h2>One set of rules, three meanings</h2>
+    <p class="sub prose">An effect lets code say what happened and leave the response to its caller. A
+      <code>handle</code> supplies that response, and chooses whether the code carries on. The game
+      uses one move function to play, to look ahead and to count.</p>
+    <div class="cards">
+      <article class="lesson">
+        <div><h3>The rules only report</h3><p><code>step</code> makes a move and says two things about it: how many lines were cleared, and whether the game is over. <code>Report</code> names those two messages. It says nothing about what they should cause.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// Rules may report. They cannot draw, keep score, or touch anything else.</span>
+<span class="k">effect</span> <span class="t">Report</span> { cleared(lines : <span class="t">Int</span>) -&gt; <span class="t">Unit</span>; finished(over : <span class="t">Bool</span>) -&gt; <span class="t">Unit</span>; }
+
+<span class="c">// The one place where the rules speak.</span>
+<span class="k">effect</span> <span class="k">function</span> step(g : <span class="t">Game</span>, c : <span class="t">Command</span>) -{<span class="t">Report</span>}-&gt; <span class="t">Game</span> {
+  <span class="k">switch</span> (decide(g, c)) {
+    MkOutcome(after, lines, over) =&gt; {
+      cleared(lines)!;
+      finished(over)!;
+      <span class="k">return</span> after;
+    }
+  }
+}</pre>
+          <p class="try"><b>Break it:</b> report the wrong thing, writing <code>cleared(over)!</code>.</p>
+<pre class="code"><span class="e">type error: cannot unify Bool with Int</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>To play: collect every report</h3><p>This handler lets the rules run to the end with <code>resume</code>, and adds what they said to the result. The live game then updates the score and calls JavaScript.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// To play: let the rules finish, and collect everything they said.</span>
+<span class="k">function</span> played(g : <span class="t">Game</span>, c : <span class="t">Command</span>) -&gt; <span class="t">Outcome</span> {
+  <span class="k">return</span> <span class="k">handle</span> step(g, c) {
+    <span class="k">value</span> after    =&gt; quietly(after);
+    cleared(n)     =&gt; withLines(resume({}), n);
+    finished(over) =&gt; withOver(resume({}), over)
+  };
+}
+
+<span class="k">effect</span> <span class="k">function</span> run(state : <span class="t">Array</span>&lt;<span class="t">Int</span>&gt;, g : <span class="t">Game</span>, c : <span class="t">Command</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Game</span> {
+  <span class="k">switch</span> (played(g, c)) {
+    MkOutcome(after, lines, over) =&gt; {
+      score(state, lines)!;
+      <span class="k">if</span> (over) { finish(state)!; <span class="k">return</span> after; }
+      <span class="k">return</span> after;
+    }
+  }
+}</pre>
+          <p class="try"><b>Break it:</b> delete the <code>cleared</code> clause of <code>rehearse</code>, below. Every handler must answer every report.</p>
+<pre class="code"><span class="e">coverage error: the handler is missing a clause for operation `cleared` of effect `Report`</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>To plan: try a drop, or stop early</h3><p>The same <code>step</code>, with nothing on the screen and no score touched. <code>rehearse</code> gives up when the game would end. <code>dropClears</code> takes the first report as its whole answer and never resumes the rules.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// To plan: what is left after a drop? A drop that ends the game leaves nothing.</span>
+<span class="k">function</span> rehearse(g : <span class="t">Game</span>) -&gt; <span class="t">Option</span>&lt;<span class="t">Game</span>&gt; {
+  <span class="k">return</span> <span class="k">handle</span> step(g, Drop) {
+    <span class="k">value</span> after    =&gt; Some(after);
+    cleared(n)     =&gt; resume({});
+    finished(over) =&gt; over ? None : resume({})
+  };
+}
+
+<span class="c">// To count: the first report is the answer, so the rules are never resumed.</span>
+<span class="k">function</span> dropClears(g : <span class="t">Game</span>) -&gt; <span class="t">Int</span> {
+  <span class="k">return</span> <span class="k">handle</span> step(g, Drop) {
+    <span class="k">value</span> after    =&gt; <span class="n">0</span>;
+    cleared(n)     =&gt; n;
+    finished(over) =&gt; resume({})
+  };
+}</pre>
+          <p class="try"><b>Break it:</b> return the number of lines from <code>rehearse</code>, writing <code>cleared(n) =&gt; n</code>. Its answer must be a game or nothing.</p>
+<pre class="code"><span class="e">type error: cannot unify Int with Option&lt;Game&gt;</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>A player built from them</h3><p>The Hint and Autoplay buttons call this. For every turn and column it rehearses a drop, rates the board that is left, and answers with the first move towards the best one. It looks only at the falling piece.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// Rehearse a drop from here and judge it. None: it would end the game.</span>
+<span class="k">function</span> judge(g : <span class="t">Game</span>) -&gt; <span class="t">Option</span>&lt;<span class="t">Int</span>&gt; {
+  <span class="k">return</span> <span class="k">switch</span> rehearse(g) {
+    None =&gt; None;
+    Some(after) =&gt; Some(cost(wellOf(after)) - <span class="n">76</span> * dropClears(g));
+  };
+}
+
+<span class="c">// Try every turn and column, and answer with the first move towards the best.</span>
+<span class="k">function</span> suggest(g : <span class="t">Game</span>) -&gt; <span class="t">Command</span> {
+  <span class="k">let</span> best : <span class="t">Plan</span> = { cost = <span class="n">1000000</span>, move = Drop };
+  <span class="k">let</span> turnedGame = g;
+  <span class="k">for</span> (<span class="k">let</span> t = <span class="n">0</span>; t &lt; <span class="n">4</span>; t = t + <span class="n">1</span>) {
+    <span class="k">for</span> (<span class="k">let</span> i = <span class="n">0</span>; i &lt; <span class="n">11</span>; i = i + <span class="n">1</span>) {
+      <span class="k">const</span> dx = offset(i);
+      <span class="k">switch</span> (judge(shiftBy(turnedGame, dx))) {
+        None =&gt; {}
+        Some(c) =&gt; {
+          <span class="k">if</span> (c &lt; best.cost) {
+            <span class="k">const</span> move = t &gt; <span class="n">0</span> ? Rotate : dx &lt; <span class="n">0</span> ? Left : dx &gt; <span class="n">0</span> ? Right : Drop;
+            best = { cost = c, move = move };
+          } <span class="k">else</span> {}
+        }
+      }
+    }
+    turnedGame = gameOf(played(turnedGame, Rotate));
+  }
+  <span class="k">return</span> best.move;
+}</pre>
+          <p class="try"><b>Break it:</b> give a lost game a score anyway, writing <code>None =&gt; 0</code>.</p>
+<pre class="code"><span class="e">type error: cannot unify Int with Option&lt;Int&gt;</span></pre>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="stream">
+  <div class="wrap">
+    <p class="eyebrow">Codata</p>
+    <h2>A stream of pieces with no end</h2>
+    <p class="sub prose">Ordinary data is built from the bottom up, so it is finite. Codata is the other
+      way round: you define what comes next, and it is produced when asked for.</p>
+    <div class="cards">
+      <article class="lesson">
+        <div><h3>An endless supply</h3><p>A <code>codata</code> value is described by what you can ask of it. A <code>Supply</code> has a piece, a seed and the rest of the supply, which is again a <code>Supply</code>. It never ends, and only the part you ask for is computed.</p></div>
+        <div class="proof">
+<pre class="code"><span class="k">codata</span> <span class="t">Supply</span> { kind : <span class="t">Kind</span>, seed : <span class="t">Int</span>, rest : <span class="t">Supply</span> }
+
+<span class="k">function</span> supply(s : <span class="t">Int</span>) -&gt; <span class="t">Supply</span> = {
+  kind = kindOf((s / <span class="n">65536</span>) % <span class="n">7</span>),
+  seed = s,
+  rest = supply((s * <span class="n">1103515245</span> + <span class="n">12345</span>) % <span class="n">2147483648</span>)
+}</pre>
+          <p class="try"><b>Break it:</b> end the supply with a number, writing <code>rest = s</code> in <code>supply</code>.</p>
+<pre class="code"><span class="e">type error: cannot unify Int with Supply</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>Take exactly as many as you need</h3><p><code>preview(n, s)</code> walks the endless supply and returns a list of exactly <code>n</code> pieces. The game asks for three and shows them as Next.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// Take exactly n pieces from the endless stream.</span>
+<span class="k">function</span> preview(n : <span class="t">Nat</span>, s : <span class="t">Supply</span>) -&gt; <span class="t">Vec</span>&lt;<span class="t">Kind</span>&gt;[n] {
+  <span class="k">return</span> <span class="k">switch</span> n { Z =&gt; VNil; S(k) =&gt; VCons(s.kind, preview(k, s.rest)); };
+}</pre>
+          <p class="try"><b>Break it:</b> skip a piece, writing <code>S(k) =&gt; preview(k, s.rest)</code>.</p>
+<pre class="code"><span class="e">type error: cannot unify Vec&lt;Kind&gt;[k] with Vec&lt;Kind&gt;[S(k)]</span></pre>
+        </div>
+      </article>
+      <article class="lesson">
+        <div><h3>Dealt while compiling</h3><p>Because only the asked-for part is computed, the type checker can run the supply too. This constant states the first two pieces of seed 1, and the build checks it.</p></div>
+        <div class="proof">
+<pre class="code"><span class="c">// While type-checking, the compiler deals the first two pieces of seed 1.</span>
+<span class="k">const</span> opening : <span class="t">Id</span>&lt;<span class="t">Vec</span>&lt;<span class="t">Kind</span>&gt;[two]&gt;[
+  preview(two, supply(<span class="n">1</span>)),
+  VCons(Bar, VCons(Ess, VNil))
+] = Refl;</pre>
+          <p class="try"><b>Break it:</b> claim the second piece is a <code>Tee</code>.</p>
+<pre class="code"><span class="e">type error: cannot unify Id&lt;Vec&lt;Kind&gt;[two]&gt;[preview(two, supply(1)), preview(two, supply(1))] (that is, …)
+with Id&lt;Vec&lt;Kind&gt;[two]&gt;[preview(two, supply(1)), VCons…(Bar, VCons…(Tee, …))] (that is, …)</span></pre>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">In this one program</p>
+    <h2>What it uses</h2>
+    <ul class="list"><li><b>Types that depend on values</b><span><code>Line(w)</code> and <code>Well(w, h)</code> are functions that return types</span></li><li><b>Indexed families</b><span><code>Vec</code>, <code>Fin</code> and the identity type <code>Id</code> from the standard library</span></li><li><b>Implicit arguments</b><span><code>&lt;w : Nat&gt;</code> is worked out at each call and leaves no trace in the JavaScript</span></li><li><b>Data and switch</b><span>pieces, turns, commands and cells, with coverage checked</span></li><li><b>Traits and deriving</b><span><code>has &lt;Eq, Show&gt;</code> compares kinds and names the next piece</span></li><li><b>Infinite data</b><span><code>codata Supply</code> is an endless stream of pieces, previewed three at a time</span></li><li><b>do notation</b><span><code>cellAt</code> chains two lookups that may fail</span></li><li><b>Effects and handlers</b><span>one <code>Report</code> effect, three handlers: play, rehearse and count</span></li><li><b>Usage counts</b><span><code>decide</code> takes its command <code>linear</code>: at most one use</span></li><li><b>Records and rows</b><span><code>level</code> accepts any record that has <code>lines</code></span></li><li><b>Plain control flow</b><span><code>if</code>, <code>for</code>, statement <code>switch</code> and early <code>return</code></span></li><li><b>JavaScript interop</b><span>a <code>foreign function</code> out, four <code>foreign export</code> entries in</span></li></ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">The program</p>
+    <h2>All 645 lines</h2>
+    <p class="sub prose">JavaScript keeps the saved game as plain numbers. The program decodes them into
+      a typed board on each call, and a number it doesn't know falls back to a default.
+      <a href="tetris.js">The compiled JavaScript</a> is what this page runs.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:26px">
+      <a class="btn btn-primary" href="source.html">Read the source</a>
+      <a class="btn btn-ghost" href="tetris.fab" download>Download tetris.fab</a>
+    </div>
+  </div>
+</section>
+
+<script>
+// The foreign function the program declares: it must be a global.
+function announce(text) { document.getElementById("message").textContent = text; }
+</script>
+<script src="tetris.js"></script>
+<script>
+(() => {
+  const COLORS = ["#6CC4C8", "#E3C14B", "#B48AD9", "#8FC97A", "#E0706A", "#6F8FE0", "#E39A4B"];
+  const state = new Array(208).fill(0);    // the saved game, owned here
+  const screen = new Array(202).fill(0);   // 200 cells, the level, the hint
+  const $ = (id) => document.getElementById(id);
+  const g = $("board").getContext("2d");
+  let timer = null, started = false, paused = false, auto = false;
+  const MOVES = ["left", "right", "turn", "down", "drop"];   // by command number
+  const over = () => state[207] === 1;
+  const running = () => started && !paused && !over();
+
+  function draw() {
+    const next = started ? paint(state, screen).trim().split(" ").join(", ") : "-";
+    g.clearRect(0, 0, 300, 600);
+    for (let i = 0; i < 200; i++) {
+      const v = screen[i], x = (i % 10) * 30, y = Math.floor(i / 10) * 30;
+      g.fillStyle = v ? COLORS[v - 1] : "rgba(255,255,255,.04)";
+      g.fillRect(x + 1, y + 1, 28, 28);
+    }
+    $("score").textContent = state[206];
+    $("lines").textContent = state[205];
+    $("level").textContent = screen[200] || 1;
+    if (over()) setAuto(false);
+    $("next").textContent = next;
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (!running()) return;
+    const delay = auto ? 70 : Math.max(90, 700 - ((screen[200] || 1) - 1) * 60);
+    timer = setTimeout(() => { play(state, auto ? planned() : 3); draw(); schedule(); }, delay);
+  }
+  // The program's own planner: it leaves its move in the screen array.
+  function planned() { hint(state, screen); return screen[201]; }
+  function setAuto(on) {
+    auto = on;
+    $("auto").setAttribute("aria-pressed", String(on));
+  }
+  function move(command) {
+    if (!running()) return;
+    const wasAuto = auto;
+    setAuto(false);                          // taking a turn yourself stops autoplay
+    play(state, command);
+    draw();
+    if (wasAuto || command === 4 || over()) schedule();
+  }
+  function start() {
+    started = true; paused = false;
+    newGame(state, Date.now() % 2147483648);
+    $("start").textContent = "Restart";
+    $("pause").textContent = "Pause";
+    setAuto(false); draw(); schedule();
+  }
+  function pause(force) {
+    if (!started || over()) return;
+    paused = force === true ? true : !paused;
+    $("pause").textContent = paused ? "Resume" : "Pause";
+    announce(paused ? "Paused" : "Go!");
+    schedule();
+  }
+
+  $("start").addEventListener("click", (e) => { e.currentTarget.blur(); start(); });
+  $("pause").addEventListener("click", (e) => { e.currentTarget.blur(); pause(); });
+  $("hint").addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    if (started && !over()) announce("Hint: " + MOVES[planned()]);
+  });
+  $("auto").addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    const on = !auto;
+    if (on && (!started || over())) start();
+    else if (on && paused) pause();
+    setAuto(on);
+    schedule();
+  });
+  document.querySelectorAll("[data-move]").forEach((b) =>
+    b.addEventListener("click", () => { b.blur(); move(Number(b.dataset.move)); }));
+  const KEYS = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3, " ": 4 };
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "p" || e.key === "P") { pause(); return; }
+    // the keys belong to the page unless a game is running with the board in view
+    if (!(e.key in KEYS) || !running() || $("board").getBoundingClientRect().bottom < 0) return;
+    e.preventDefault();
+    move(KEYS[e.key]);
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && running()) pause(true); });
+  draw();
+})();
+</script>
+</body>
+</html>

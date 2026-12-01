@@ -1,0 +1,58 @@
+// Foreign function: defined in JavaScript, typed here.
+foreign function showLine(line : String) -{IO}-> Unit
+
+data Event { Click | KeyPress | Resize }
+
+// What each event carries.
+function Payload(e : Event) -> Type {
+  return switch e {
+    Click    => { x : Int, y : Int };
+    KeyPress => { key : String };
+    Resize   => { width : Int, height : Int };
+  };
+}
+
+// What a handler is allowed to do.
+effect Analytics { track(name : String) -> Unit; }
+
+// Decide here what track means: put it on screen.
+effect function save(name : String) -{IO}-> Unit {
+  return showLine(strcat("track: ", name))!;
+}
+
+// Run a handler on one event.
+effect function on(e : Event, payload : Payload(e),
+                   handler : (Payload(e)) -{Analytics}-> Unit) -{IO}-> Unit {
+  return handle handler(payload) {
+    value u => u;
+    track(name) => resume(save(name)!)
+  };
+}
+
+// The handlers. Each can track, and can do nothing else.
+effect function logClick(p : Payload(Click)) -{Analytics}-> Unit {
+  return track(strcat("click at ", strcat(numToStr(p.x), strcat(", ", numToStr(p.y)))))!;
+}
+
+effect function logKey(p : Payload(KeyPress)) -{Analytics}-> Unit {
+  return track(strcat("key ", p.key))!;
+}
+
+effect function logResize(p : Payload(Resize)) -{Analytics}-> Unit {
+  return track(strcat("resize to ", strcat(numToStr(p.width), strcat(" x ", numToStr(p.height)))))!;
+}
+
+// The entries JavaScript calls, with plain JavaScript values.
+effect function clicked(x : Int, y : Int) -{IO}-> Unit {
+  return on(Click, { x = x, y = y }, logClick)!;
+}
+
+effect function keyPressed(key : String) -{IO}-> Unit {
+  return on(KeyPress, { key = key }, logKey)!;
+}
+
+effect function resized(width : Int, height : Int) -{IO}-> Unit {
+  return on(Resize, { width = width, height = height }, logResize)!;
+}
+
+foreign export { clicked, keyPressed, resized }

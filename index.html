@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FableScript: public alpha</title>
+<meta name="description" content="FableScript: a dependently typed subset of JavaScript that typechecks by running JavaScript. A self-hosting compiler, built one chapter at a time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..700,50;1,9..144,300..700,50&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ------------------------------------------------------------------
+   Night-and-lantern palette. Dark-first: the book is read by lamplight.
+   ink     #0E1320  the ground: blue-black, never neutral grey
+   vellum  #E9E4D6  body text: warm paper, not white
+   lantern #E3A94B  what is DONE: amber, the chapters that are lit
+   path    #6CC4C8  what is NEXT: the one chapter on the path ahead
+   dusk    #8A91A6  muted text, sealed chapters
+   ------------------------------------------------------------------ */
+:root {
+  color-scheme: dark;
+  --ground:   #0E1320;
+  --surface:  #151C2D;
+  --raised:   #1C2438;
+  --rule:     #2A3350;
+  --text:     #E9E4D6;
+  --muted:    #8A91A6;
+  --lantern:  #E3A94B;
+  --lantern-soft: rgba(227,169,75,.14);
+  --path:     #6CC4C8;
+  --path-soft: rgba(108,196,200,.16);
+  --sealed:   #252E46;
+  --code-bg:  #0A0F1A;
+  --kw:  #E3A94B;
+  --ty:  #6CC4C8;
+  --cm:  #6B7390;
+  --num: #D98C7A;
+
+  --display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --ground:  #EEF0F5;
+    --surface: #FFFFFF;
+    --raised:  #F6F7FA;
+    --rule:    #D3D8E4;
+    --text:    #161C2C;
+    --muted:   #5A6278;
+    --lantern: #A5670E;
+    --lantern-soft: rgba(165,103,14,.12);
+    --path:    #1C7F86;
+    --path-soft: rgba(28,127,134,.12);
+    --sealed:  #DADFEA;
+    --code-bg: #141A2A;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground:  #EEF0F5;
+  --surface: #FFFFFF;
+  --raised:  #F6F7FA;
+  --rule:    #D3D8E4;
+  --text:    #161C2C;
+  --muted:   #5A6278;
+  --lantern: #A5670E;
+  --lantern-soft: rgba(165,103,14,.12);
+  --path:    #1C7F86;
+  --path-soft: rgba(28,127,134,.12);
+  --sealed:  #DADFEA;
+  --code-bg: #141A2A;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font: 400 17px/1.6 var(--body);
+  padding-inline: 20px;
+}
+.wrap { max-width: 1040px; margin-inline: auto; }
+.prose { max-width: 64ch; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--path); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 500; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: .88em; }
+/* JetBrains Mono would draw -> and => as arrow ligatures; keep them ASCII like the source.
+   A later `font` shorthand resets these, so pre.code and .code-head repeat them. */
+code, pre, .code-head { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.eyebrow {
+  font: 500 12px/1.2 var(--body);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---- top bar ---- */
+.bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding-block: 22px;
+}
+.mark { font: 600 22px/1 var(--display); letter-spacing: -.01em; text-decoration: none; }
+.mark em { font-style: italic; color: var(--lantern); font-weight: 500; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  font: 600 15px/1 var(--body);
+  padding: 13px 20px; border-radius: 999px;
+  text-decoration: none; border: 1px solid transparent;
+  transition: transform .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.btn[hidden] { display: none; }
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--lantern); color: #1A1204; }
+.btn-ghost { border-color: var(--rule); color: var(--text); }
+.btn-ghost:hover { border-color: var(--path); }
+.btn[aria-disabled="true"] { opacity: .75; cursor: default; }
+.btn[aria-disabled="true"]:hover { transform: none; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+/* ---- nav + alpha marks ---- */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.brand { display: flex; align-items: center; gap: 12px; }
+.tag { font: 600 11px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--path); border: 1px solid var(--path); border-radius: 999px; padding: 5px 9px; }
+.nav { display: flex; align-items: center; gap: 26px; font-size: 15px; }
+.nav a:not(.btn) { text-decoration: none; color: var(--muted); }
+.nav a:not(.btn):hover { color: var(--text); }
+
+/* ---- get the alpha ---- */
+.alpha { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 48px; margin-top: 36px; align-items: start; }
+.card { padding: 28px 30px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule); display: grid; gap: 14px; justify-items: start; }
+.card h3, .caveats h3 { font-size: 24px; }
+.card ul, .caveats ul { margin: 0; padding-left: 1.15em; display: grid; gap: 10px; }
+.card li::marker, .caveats li::marker { color: var(--lantern); }
+.caveats { display: grid; gap: 16px; padding-top: 28px; }
+
+/* ---- hero ---- */
+.hero {
+  display: grid; grid-template-columns: 1.25fr .75fr; gap: 48px; align-items: center;
+  padding-block: 56px 72px;
+}
+.hero h1 {
+  font-size: clamp(40px, 6.4vw, 76px);
+  line-height: 1.02; letter-spacing: -.025em;
+  font-variation-settings: "SOFT" 50, "opsz" 144;
+  margin-block: 18px 22px;
+}
+.hero h1 em { font-style: italic; color: var(--lantern); font-weight: 400; }
+.hero .lede { font-size: 19px; color: var(--text); opacity: .88; max-width: 52ch; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+
+.demo { min-width: 0; }
+.demo pre.code { font-size: 12px; padding: 20px 16px; }
+.demo figcaption { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.demo figcaption em { color: var(--lantern); }
+
+/* ---- sections ---- */
+section { padding-block: 64px; border-top: 1px solid var(--rule); }
+section > .wrap > h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.015em; margin-block: 10px 18px; }
+.sub { color: var(--muted); font-size: 17px; }
+
+/* ---- code teaser ---- */
+.teaser { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 8px; }
+.teaser > * { min-width: 0; }
+.teaser > .prose { max-width: none; }
+.teaser .sub { max-width: 64ch; }
+.teaser ol { margin: 22px 0 0; padding-left: 1.2em; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 48px; color: var(--text); }
+.teaser li::marker { color: var(--lantern); font-family: var(--display); font-weight: 600; }
+pre.code {
+  margin: 0; padding: 22px 24px; border-radius: 14px;
+  background: var(--code-bg); color: #DCD7C9;
+  font: 400 13.5px/1.65 var(--mono);
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;  /* after `font`, which resets them */
+  overflow-x: auto; border: 1px solid var(--rule);
+}
+pre.code .k { color: #E3A94B; }
+pre.code .t { color: #6CC4C8; }
+pre.code .c { color: #6B7390; font-style: italic; }
+pre.code .n { color: #D98C7A; }
+pre.code .s { color: #B9C98A; }
+pre.code .e { color: #F08C7E; }
+.code-head a { color: var(--path); }
+.code-head { display: flex; justify-content: space-between; font: 500 12px/1 var(--mono); color: var(--muted); margin-bottom: 10px; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+/* ---- ideas ---- */
+.ideas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px 56px; margin-top: 36px; }
+.idea h3 { font-size: 24px; margin-bottom: 8px; }
+.idea h3 code { color: var(--path); font-size: .8em; }
+.idea p { color: var(--text); opacity: .85; }
+
+/* ---- features ---- */
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; margin-top: 36px; }
+.fgroup h3 { font-size: 21px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); margin-bottom: 14px; }
+.fgroup ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.fgroup li { font-size: 15.5px; line-height: 1.5; padding-left: 18px; position: relative; }
+.fgroup li::before { content: ""; position: absolute; left: 0; top: .62em; width: 7px; height: 7px; border-radius: 2px; background: var(--lantern); }
+.fgroup li code { color: var(--path); }
+.fgroup li span { color: var(--muted); }
+
+/* ---- progress ---- */
+.tally { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; margin-block: 8px 28px; }
+.tally .big {
+  font: 400 clamp(64px, 11vw, 120px)/.9 var(--display);
+  font-variation-settings: "opsz" 144;
+  color: var(--lantern); letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+}
+.tally .of { font: 400 clamp(22px, 3vw, 32px)/1 var(--display); color: var(--muted); }
+.tally .of b { color: var(--text); font-weight: 500; }
+
+.spine {
+  display: flex; flex-wrap: wrap; gap: 14px 18px;
+  padding: 26px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule);
+}
+.part { display: grid; gap: 8px; }
+.part .label { font: 500 11px/1 var(--body); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+.cells { display: flex; flex-wrap: wrap; gap: 5px; }
+.cell {
+  width: 22px; height: 30px; border-radius: 3px;
+  background: var(--sealed); position: relative;
+}
+.cell.done { background: var(--lantern); }
+.cell.next { background: var(--path); box-shadow: 0 0 0 3px var(--path-soft); animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px var(--path-soft); } }
+@media (prefers-reduced-motion: reduce) { .cell.next { animation: none; } .btn { transition: none; } }
+.part.sealed .cells { max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 16px; font-size: 14px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 12px; height: 16px; border-radius: 2px; display: inline-block; }
+
+/* ---- now building ---- */
+.now {
+  margin-top: 40px; padding: 30px 32px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--path-soft), transparent 70%), var(--surface);
+  border: 1px solid var(--path);
+  display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; align-items: start;
+}
+.now .num { font: 400 64px/1 var(--display); color: var(--path); font-variant-numeric: tabular-nums; grid-row: span 3; }
+.now h3 { font-size: 30px; }
+.now .eyebrow { color: var(--path); }
+.now p { max-width: 62ch; opacity: .9; }
+
+/* ---- the chapters so far ---- */
+.parts-done { display: grid; gap: 0; margin-top: 28px; border-top: 1px solid var(--rule); }
+details { border-bottom: 1px solid var(--rule); }
+summary {
+  list-style: none; cursor: pointer;
+  display: grid; grid-template-columns: 70px 1fr auto; gap: 16px; align-items: baseline;
+  padding-block: 18px;
+}
+summary::-webkit-details-marker { display: none; }
+summary .roman { font: italic 500 22px/1 var(--display); color: var(--lantern); }
+summary .pname { font: 500 21px/1.25 var(--display); }
+summary .count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+summary .count::after { content: " +"; color: var(--lantern); }
+details[open] summary .count::after { content: " −"; }
+details .blurb { color: var(--muted); padding-left: 86px; margin-bottom: 12px; max-width: 72ch; }
+details ol { list-style: none; margin: 0 0 22px; padding-left: 86px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 32px; }
+details li { display: grid; grid-template-columns: 34px 1fr; font-size: 16px; }
+details li .ch { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; padding-top: 1px; }
+details li.is-next { color: var(--path); }
+
+.ahead {
+  margin-top: 28px; padding: 24px 28px; border-radius: 16px; border: 1px dashed var(--rule);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; align-items: center;
+}
+.ahead p { max-width: 58ch; color: var(--muted); }
+.ahead strong { color: var(--text); font-weight: 500; }
+
+/* ---- join ---- */
+.join { text-align: left; }
+.join .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+footer { padding-block: 36px 48px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+@media (max-width: 860px) {
+  .alpha { grid-template-columns: 1fr; }
+  .nav .wide { display: none; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .teaser ol { grid-template-columns: 1fr; }
+  .ideas { grid-template-columns: 1fr; gap: 28px; }
+  .features { grid-template-columns: 1fr 1fr; gap: 32px; }
+  details ol { grid-template-columns: 1fr; padding-left: 0; }
+  details .blurb { padding-left: 0; }
+  summary { grid-template-columns: 48px 1fr auto; }
+}
+@media (max-width: 520px) {
+  body { font-size: 16px; padding-inline: 16px; }
+  .bar .btn { padding: 10px 14px; font-size: 14px; }
+  .spine { padding: 18px 14px; }
+  .cell { width: 16px; height: 24px; }
+  .now { grid-template-columns: 1fr; padding: 24px 20px; }
+  .now .num { grid-row: auto; font-size: 48px; }
+  .features { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="bar">
+    <span class="brand"><a class="mark" href="#top" id="top">Fable<em>Script</em></a><span class="tag">Alpha</span></span>
+    <nav class="nav" aria-label="Page">
+      <a class="wide" href="demo/index.html">Demo</a>
+      <a class="wide" href="demo/tetris/index.html">Tetris</a>
+      <a class="wide" href="#features">What works</a>
+      <a class="wide" href="#progress">Progress</a>
+      <a class="wide js-discord" href="#join">Join the Discord</a>
+      <a class="btn btn-ghost" href="#get">Get the alpha</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <p class="eyebrow">A dependently typed subset of JavaScript</p>
+      <h1>Types that <em>prove</em> things, checked by <em>running</em> JavaScript.</h1>
+      <p class="lede">
+        FableScript looks like the JavaScript you already write, but its types can depend on values.
+        A type can be computed by an ordinary function, and the checker works it out by running that
+        function. The compiler is itself written in FableScript, so it type-checks and rebuilds
+        itself on every change.
+      </p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="demo/tetris/index.html">Play Tetris</a>
+        <a class="btn btn-ghost" href="demo/index.html">Try the demo</a>
+        <a class="btn btn-ghost" href="#get">Get the alpha</a>
+        <a class="btn btn-ghost js-discord" href="#join">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.8 19.8 0 0 0 6 3l1.3-2.1a12.7 12.7 0 0 1-2-1l.5-.4a14 14 0 0 0 12.1 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.7 19.7 0 0 0 6-3c.5-5.1-.8-9.6-3.5-13.6ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>
+          Join the Discord
+        </a>
+      </div>
+    </div>
+
+    <figure class="demo" style="margin:0" aria-label="Two event handlers: one compiles, one is rejected">
+<pre class="code">on(Click, click, (p) =&gt; print(p.x))!;
+<span class="c">// compiles: a click carries x and y</span>
+
+on(KeyPress, key, (p) =&gt; print(p.x))!;
+<span class="e">                               ^
+type error: record has no field x</span></pre>
+      <figcaption>The type of <code>p</code> comes from the <em>value</em> you pass as the event.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">What it looks like</p>
+    <h2>An event handler that knows its event</h2>
+    <div class="teaser">
+      <div class="prose">
+        <p class="sub">A handler's type says two things: what it receives, which is computed from the
+          event, and what it is allowed to do. The compiler checks both.</p>
+        <ol>
+          <li><code>Payload</code> is a plain function that returns a type. The checker runs
+            <code>Payload(KeyPress)</code> to learn that a key press carries <code>key</code>,
+            and nothing else.</li>
+          <li><code>-{Analytics}-&gt;</code> on a handler says it may track, and nothing else.
+            Putting a line on the screen from <code>logKey</code> is a compile error.</li>
+          <li><code>!</code> marks each call that performs an effect, the way <code>await</code>
+            marks one that waits. Forget it, and the compiler points at the line.</li>
+          <li><code>handle</code> decides what <code>track</code> means. Here it calls
+            <code>showLine</code>, a <code>foreign function</code> written in JavaScript.
+            JavaScript calls back in through <code>foreign export</code>, and what it passes
+            is checked on the way in.</li>
+        </ol>
+      </div>
+      <div>
+        <div class="code-head"><span>events.fab</span><a href="demo/index.html">Run it in your browser</a></div>
+<pre class="code"><span class="c">// Foreign function: defined in JavaScript, typed here.</span>
+<span class="k">foreign</span> <span class="k">function</span> showLine(line : <span class="t">String</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span>
+
+<span class="k">data</span> <span class="t">Event</span> { Click | KeyPress | Resize }
+
+<span class="c">// What each event carries.</span>
+<span class="k">function</span> Payload(e : <span class="t">Event</span>) -&gt; <span class="t">Type</span> {
+  <span class="k">return</span> <span class="k">switch</span> e {
+    Click    =&gt; { x : <span class="t">Int</span>, y : <span class="t">Int</span> };
+    KeyPress =&gt; { key : <span class="t">String</span> };
+    Resize   =&gt; { width : <span class="t">Int</span>, height : <span class="t">Int</span> };
+  };
+}
+
+<span class="c">// What a handler is allowed to do.</span>
+<span class="k">effect</span> <span class="t">Analytics</span> { track(name : <span class="t">String</span>) -&gt; <span class="t">Unit</span>; }
+
+<span class="c">// Decide here what track means: put it on screen.</span>
+<span class="k">effect</span> <span class="k">function</span> save(name : <span class="t">String</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> showLine(strcat(<span class="s">"track: "</span>, name))!;
+}
+
+<span class="c">// Run a handler on one event.</span>
+<span class="k">effect</span> <span class="k">function</span> on(e : <span class="t">Event</span>, payload : Payload(e),
+                   handler : (Payload(e)) -{<span class="t">Analytics</span>}-&gt; <span class="t">Unit</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> <span class="k">handle</span> handler(payload) {
+    <span class="k">value</span> u =&gt; u;
+    track(name) =&gt; resume(save(name)!)
+  };
+}
+
+<span class="c">// The handlers. Each can track, and can do nothing else.</span>
+<span class="k">effect</span> <span class="k">function</span> logClick(p : Payload(Click)) -{<span class="t">Analytics</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> track(strcat(<span class="s">"click at "</span>, strcat(numToStr(p.x), strcat(<span class="s">", "</span>, numToStr(p.y)))))!;
+}
+
+<span class="k">effect</span> <span class="k">function</span> logKey(p : Payload(KeyPress)) -{<span class="t">Analytics</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> track(strcat(<span class="s">"key "</span>, p.key))!;
+}
+
+<span class="k">effect</span> <span class="k">function</span> logResize(p : Payload(Resize)) -{<span class="t">Analytics</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> track(strcat(<span class="s">"resize to "</span>, strcat(numToStr(p.width), strcat(<span class="s">" x "</span>, numToStr(p.height)))))!;
+}
+
+<span class="c">// The entries JavaScript calls, with plain JavaScript values.</span>
+<span class="k">effect</span> <span class="k">function</span> clicked(x : <span class="t">Int</span>, y : <span class="t">Int</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> on(Click, { x = x, y = y }, logClick)!;
+}
+
+<span class="k">effect</span> <span class="k">function</span> keyPressed(key : <span class="t">String</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> on(KeyPress, { key = key }, logKey)!;
+}
+
+<span class="k">effect</span> <span class="k">function</span> resized(width : <span class="t">Int</span>, height : <span class="t">Int</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> on(Resize, { width = width, height = height }, logResize)!;
+}
+
+<span class="k">foreign</span> <span class="k">export</span> { clicked, keyPressed, resized }</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tetris">
+  <div class="wrap">
+    <p class="eyebrow">A bigger one</p>
+    <h2>Tetris, with rules the compiler checks</h2>
+    <p class="sub prose">The board's size is part of its type, so clearing lines cannot shrink it. Every
+      piece has four blocks because its type says so. Four turns bringing a piece home is a theorem the
+      compiler checks. One set of rules, run under different effect handlers, plays the game and plans
+      ahead; the pieces come from an endless stream. Play it, or let it play itself.</p>
+    <div class="ctas" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:26px">
+      <a class="btn btn-primary" href="demo/tetris/index.html">Play Tetris</a>
+      <a class="btn btn-ghost" href="demo/tetris/index.html#types">What the types guarantee</a>
+      <a class="btn btn-ghost" href="demo/tetris/source.html">Read the source</a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">The idea</p>
+    <h2>Four commitments</h2>
+    <div class="ideas">
+      <div class="idea">
+        <h3>It's JavaScript</h3>
+        <p>Every well-typed program is valid JavaScript, or compiles to it. If you know TypeScript,
+          you can already read the annotations, the <code>switch</code> and the <code>function</code>.</p>
+      </div>
+      <div class="idea">
+        <h3>Types depend on values</h3>
+        <p>Dependent functions and pairs, indexed families and a universe hierarchy. A type can say
+          “a list of exactly <code>n</code> elements”, and the checker holds the program to it.</p>
+      </div>
+      <div class="idea">
+        <h3>It compiles itself</h3>
+        <p>The compiler is written in FableScript. Every change is type-checked by the compiler it
+          produces, and has to rebuild that compiler byte for byte.</p>
+      </div>
+      <div class="idea">
+        <h3>The checker runs on V8</h3>
+        <p>Dependent typechecking needs evaluation. FableScript hands that job to the JavaScript
+          engine and keeps a small kernel for the few things an engine can't do.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <p class="eyebrow">In the compiler today</p>
+    <h2>What works now</h2>
+    <p class="sub prose">Every item below is built today and covered by the conformance suite.</p>
+    <div class="features">
+      <div class="fgroup">
+        <h3>Feels like JavaScript</h3>
+        <ul>
+          <li><code>function</code>, <code>const</code>, <code>let</code>, <code>if</code>, <code>while</code>, <code>for…of</code>, <code>switch</code>, early <code>return</code></li>
+          <li>Records are plain JS objects <span>with no runtime wrapper</span></li>
+          <li>Modules with <code>import</code> and <code>export</code></li>
+          <li>Compiles to runnable JavaScript</li>
+        </ul>
+      </div>
+      <div class="fgroup">
+        <h3>Types that know more</h3>
+        <ul>
+          <li>Types computed by ordinary functions, <span>like <code>Payload</code> above</span></li>
+          <li>Data indexed by values: <code>Vec(A)[n]</code> <span>carries its length</span></li>
+          <li>Row-polymorphic records and variants: <code>{ name : String, ...r }</code></li>
+          <li>Exhaustive <code>switch</code> <span>that knows which cases cannot happen</span></li>
+        </ul>
+      </div>
+      <div class="fgroup">
+        <h3>Abstraction</h3>
+        <ul>
+          <li>Traits and instances: <code>String has Show</code></li>
+          <li>Deriving: <code>has &lt;Eq, Show, Ord&gt;</code> on a <code>data</code> declaration</li>
+          <li>Implicit arguments <code>&lt;A&gt;</code>, <span>solved for you</span></li>
+          <li>Coercions between types you declare related</li>
+        </ul>
+      </div>
+      <div class="fgroup">
+        <h3>Effects in the type</h3>
+        <ul>
+          <li>What a function may do is in its signature: <code>-{IO}-&gt;</code></li>
+          <li>Declare your own: <code>effect Log { info(msg : String) -&gt; Unit; }</code></li>
+          <li>Handlers that give effects their meaning</li>
+          <li><code>do</code> notation for any monad</li>
+        </ul>
+      </div>
+      <div class="fgroup">
+        <h3>Guarantees</h3>
+        <ul>
+          <li>Usage counts: <code>linear</code>, <code>atmost 2</code>, <code>erased</code> <span>(type-only, gone at runtime)</span></li>
+          <li>Termination checking for recursion and loops, <span>with <code>decreasing</code> when you need to say why</span></li>
+          <li><code>codata</code> for infinite streams, and objects without <code>this</code></li>
+        </ul>
+      </div>
+      <div class="fgroup">
+        <h3>Tooling</h3>
+        <ul>
+          <li>Typed holes: write <code>?name</code> <span>and get the goal and what's in scope</span></li>
+          <li><code>fable query</code>: goal, infer, normalize, case-split</li>
+          <li><code>fable report</code>: structured diagnostics</li>
+          <li>A self-hosted compiler <span>that rebuilds itself byte for byte</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="get">
+  <div class="wrap">
+    <p class="eyebrow">Public alpha</p>
+    <h2>Try it early</h2>
+    <p class="sub prose">The alpha is for people who like to poke at a young language. The compiler and
+      its tutorials are released together, from one repository.</p>
+    <div class="alpha">
+      <div class="card">
+        <h3 class="js-alpha-title">The alpha opens soon</h3>
+        <p class="js-alpha-text">The release repository is being prepared. The Discord is where it will be announced.</p>
+        <ul>
+          <li>You need Node.js 24 or newer</li>
+          <li>The compiler's output is JavaScript you can run</li>
+        </ul>
+        <a class="btn btn-primary js-repo" hidden>Open the repository</a>
+        <a class="btn btn-ghost js-issues" hidden>Report a problem</a>
+      </div>
+      <div class="caveats">
+        <h3>What "alpha" means here</h3>
+        <ul>
+          <li>The language and its library can change between releases, with no compatibility promise.</li>
+          <li>Speed and error messages are still being worked on.</li>
+          <li>The language is not finished. The chapters still ahead add to it.</li>
+          <li>Don't depend on it for anything that matters yet.</li>
+          <li>The reports we want most: a program the checker accepts but should reject, and any crash.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="progress">
+  <div class="wrap">
+    <p class="eyebrow">Built in the open, one chapter at a time</p>
+    <h2>The compiler and the book grow together</h2>
+    <p class="sub prose">Each chapter adds one feature to the compiler and ends with it compiling
+      itself. Each finished chapter also becomes a chapter of a book on building the language.</p>
+
+    <div class="tally" style="margin-top:32px">
+      <span class="big js-done">47</span>
+      <span class="of">of <b class="js-total">85</b> chapters sealed</span>
+    </div>
+
+    <div class="spine js-spine" aria-label="Chapter progress"></div>
+    <div class="legend">
+      <span><i style="background:var(--lantern)"></i>Sealed: built, self-hosted, written</span>
+      <span><i style="background:var(--path)"></i>Being built now</span>
+      <span><i style="background:var(--sealed)"></i>Still to come</span>
+    </div>
+
+    <article class="now">
+      <div class="num js-next-num">48</div>
+      <p class="eyebrow">Being built now</p>
+      <h3 class="js-next-title">Higher kinds</h3>
+      <p class="js-next-blurb"></p>
+    </article>
+
+    <div class="parts-done js-parts"></div>
+
+    <div class="ahead">
+      <p><strong class="js-left">37 chapters</strong> are still ahead. We reveal each one when we start it.
+        Join the Discord to hear about the next one first.</p>
+      <a class="btn btn-ghost js-discord" href="#join">Get the next reveal</a>
+    </div>
+  </div>
+</section>
+
+<section id="join" class="join">
+  <div class="wrap">
+    <p class="eyebrow">Community</p>
+    <h2>Follow the build</h2>
+    <p class="sub prose">Come and watch a type checker learn to prove things about itself. On the
+      Discord you can ask questions about the design, see each chapter as it lands, and argue about
+      the theory.</p>
+    <div class="row">
+      <a class="btn btn-primary js-discord" href="#join">Join the Discord</a>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <span>FableScript: a dependently typed subset of JavaScript.</span>
+    <span class="js-updated"></span>
+  </footer>
+</div>
+
+<script>
+/* ------------------------------------------------------------------
+   The chapter registry. `npm run public:sync` rewrites it from the repo
+   when a chapter is sealed (/close-chapter runs it); only the blurbs are
+   written by hand. Reveal policy: sealed chapters show their titles; the
+   next chapter shows its title and blurb; the rest are counted, never named.
+   ------------------------------------------------------------------ */
+const SITE = {
+  discordUrl: "",            // the Discord invite, e.g. "https://discord.gg/xxxx". Empty = "opening soon".
+  updated: "2026-11-30",
+  totalChapters: 87,
+  next: {
+    n: 48,
+    title: "Higher kinds",
+    blurb: "Chapter 40 asked what an unannotated <A> ranges over, and the answer was a ground kind such as Type, Row or Clock. This chapter asks the same question one level up: what does a binder mean when its kind is itself an arrow? One built-in that has needed a special rule since Part V will finally get a type you can write down."
+  },
+  // Parts that are fully or partly sealed. Future Parts stay unnamed on purpose.
+  // Generated by scripts/public-page.mjs --write; only the blurbs are written by hand.
+  parts: [
+    { roman: "I", name: "The floor, and a language on page one",
+      blurb: "A thin JavaScript seed, Hindley–Milner inference and data types. The part ends with a compiler that reproduces itself byte for byte.",
+      chapters: ["The thin seed", "Reading source", "Algorithm W", "Data and switch", "The outside world", "The self-host"] },
+    { roman: "II", name: "The dependent turn",
+      blurb: "Bidirectional checking, dependent functions, and the first time the checker converts terms by running JavaScript. Then universes, and Prop.",
+      chapters: ["From W to bidirectional", "Π, and conversion by evaluation", "A deliberate sin", "The predicative hierarchy", "Prop"] },
+    { roman: "III", name: "Computing with evidence",
+      blurb: "Indexed families, dependent pattern matching, glued values on the V8 fast path, then records and rows.",
+      chapters: ["Length-indexed vectors", "Matching without K", "Coverage as construction", "Evidence that computes", "Run JS — but not only JS", "Glued values and the V8 fast path", "Σ and records", "Variants and rows"] },
+    { roman: "IV", name: "Abstraction",
+      blurb: "Type classes, deriving, implicit arguments, algebraic effects and handlers, and quantities. It closes with the compiler rewritten in its own effect system.",
+      chapters: ["A class is a record", "Finding instances", "Write once, derive everywhere", "Coercion", "The arguments you don't write", "Pattern unification", "Effects are data", "do, for any monad", "Handlers as algebras", "Counting uses", "The effectful core"] },
+    { roman: "V", name: "Time",
+      blurb: "Totality, guarded recursion, codata and objects: making sure the checker always stops.",
+      chapters: ["Why the checker must stop", "When syntax fails", "The universe of descriptions", "Statements and control flow", "When a loop peels a constructor", "Effects at the edges", "Instances over indexed families", "Later", "Objects without this"] },
+    { roman: "VI", name: "The checker shows its work",
+      blurb: "The checker stops throwing away what it learns. It elaborates, builds the object, and returns its derivation.",
+      chapters: ["What kind is a binder?", "The elaborating checker", "What the checker cannot decide yet", "The Scoped IR", "The checker builds the object", "Propositions that are data", "Typed holes", "The checker returns its derivation", "Higher kinds"] }
+  ]
+};
+
+/* The release repository. Set by hand, outside SITE so public:sync leaves it alone.
+   Empty = "opens soon". */
+const ALPHA = {
+  repoUrl: "",
+  version: ""               // e.g. "0.48.0"
+};
+
+(function render() {
+  const done = SITE.next.n - 1;
+  const left = SITE.totalChapters - done;
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  $(".js-done").textContent = done;
+  $(".js-total").textContent = SITE.totalChapters;
+  $(".js-left").textContent = (left - 1) + " chapters";
+  $(".js-next-num").textContent = SITE.next.n;
+  $(".js-next-title").textContent = SITE.next.title;
+  $(".js-next-blurb").textContent = SITE.next.blurb;
+  $(".js-updated").textContent = "Updated " + SITE.updated;
+
+  // Discord buttons: point at the invite, or say it is not open yet.
+  document.querySelectorAll(".js-discord").forEach(a => {
+    if (SITE.discordUrl) {
+      a.href = SITE.discordUrl; a.target = "_blank"; a.rel = "noopener";
+    } else {
+      a.setAttribute("aria-disabled", "true");
+      a.lastChild.textContent = a.lastChild.textContent.replace(/Join the Discord|Get the next reveal/, "Discord opens soon");
+    }
+  });
+
+  if (ALPHA.repoUrl) {
+    $(".js-alpha-title").textContent = ALPHA.version ? "Alpha " + ALPHA.version + " is out" : "The alpha is out";
+    $(".js-alpha-text").textContent = "Install steps and tutorials are in the repository.";
+    const repo = $(".js-repo"), issues = $(".js-issues");
+    repo.href = ALPHA.repoUrl; issues.href = ALPHA.repoUrl + "/issues";
+    repo.hidden = issues.hidden = false;
+  }
+
+  // The spine: one cell per chapter, grouped by revealed Part; the rest is one sealed block.
+  const spine = $(".js-spine");
+  let n = 1;
+  SITE.parts.forEach(p => {
+    const g = el("div", "part"); g.append(el("span", "label", "Part " + p.roman));
+    const cells = el("div", "cells");
+    p.chapters.forEach(t => {
+      const c = el("span", "cell" + (n < SITE.next.n ? " done" : n === SITE.next.n ? " next" : ""));
+      c.title = "Ch " + n + ". " + t; c.setAttribute("aria-label", c.title);
+      cells.append(c); n++;
+    });
+    g.append(cells); spine.append(g);
+  });
+  if (n <= SITE.totalChapters) {
+    const g = el("div", "part sealed"); g.append(el("span", "label", "Still to come"));
+    const cells = el("div", "cells");
+    for (; n <= SITE.totalChapters; n++) cells.append(el("span", "cell"));
+    cells.setAttribute("aria-label", left - 1 + " chapters not yet revealed");
+    g.append(cells); spine.append(g);
+  }
+
+  // The chapters so far, one collapsible row per Part.
+  const list = $(".js-parts");
+  let ch = 1;
+  SITE.parts.forEach((p, i) => {
+    const d = el("details");
+    const sealedHere = p.chapters.filter((_, k) => ch + k < SITE.next.n).length;
+    const s = el("summary");
+    s.append(el("span", "roman", p.roman), el("span", "pname", p.name),
+             el("span", "count", sealedHere === p.chapters.length ? p.chapters.length + " chapters" : sealedHere + " of " + p.chapters.length));
+    d.append(s, el("p", "blurb", p.blurb));
+    const ol = el("ol");
+    p.chapters.forEach(t => {
+      const li = el("li", ch === SITE.next.n ? "is-next" : "");
+      li.append(el("span", "ch", String(ch)), el("span", "", t + (ch === SITE.next.n ? " (in progress)" : "")));
+      ol.append(li); ch++;
+    });
+    d.append(ol);
+    if (i === SITE.parts.length - 1) d.open = true;
+    list.append(d);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FableScript demo: events</title>
+<meta name="description" content="A FableScript program running in your browser: typed event handlers, called from JavaScript.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..700,50;1,9..144,300..700,50&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ------------------------------------------------------------------
+   Night-and-lantern palette. Dark-first: the book is read by lamplight.
+   ink     #0E1320  the ground: blue-black, never neutral grey
+   vellum  #E9E4D6  body text: warm paper, not white
+   lantern #E3A94B  what is DONE: amber, the chapters that are lit
+   path    #6CC4C8  what is NEXT: the one chapter on the path ahead
+   dusk    #8A91A6  muted text, sealed chapters
+   ------------------------------------------------------------------ */
+:root {
+  color-scheme: dark;
+  --ground:   #0E1320;
+  --surface:  #151C2D;
+  --raised:   #1C2438;
+  --rule:     #2A3350;
+  --text:     #E9E4D6;
+  --muted:    #8A91A6;
+  --lantern:  #E3A94B;
+  --lantern-soft: rgba(227,169,75,.14);
+  --path:     #6CC4C8;
+  --path-soft: rgba(108,196,200,.16);
+  --sealed:   #252E46;
+  --code-bg:  #0A0F1A;
+  --kw:  #E3A94B;
+  --ty:  #6CC4C8;
+  --cm:  #6B7390;
+  --num: #D98C7A;
+
+  --display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --ground:  #EEF0F5;
+    --surface: #FFFFFF;
+    --raised:  #F6F7FA;
+    --rule:    #D3D8E4;
+    --text:    #161C2C;
+    --muted:   #5A6278;
+    --lantern: #A5670E;
+    --lantern-soft: rgba(165,103,14,.12);
+    --path:    #1C7F86;
+    --path-soft: rgba(28,127,134,.12);
+    --sealed:  #DADFEA;
+    --code-bg: #141A2A;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground:  #EEF0F5;
+  --surface: #FFFFFF;
+  --raised:  #F6F7FA;
+  --rule:    #D3D8E4;
+  --text:    #161C2C;
+  --muted:   #5A6278;
+  --lantern: #A5670E;
+  --lantern-soft: rgba(165,103,14,.12);
+  --path:    #1C7F86;
+  --path-soft: rgba(28,127,134,.12);
+  --sealed:  #DADFEA;
+  --code-bg: #141A2A;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font: 400 17px/1.6 var(--body);
+  padding-inline: 20px;
+}
+.wrap { max-width: 1040px; margin-inline: auto; }
+.prose { max-width: 64ch; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--path); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 500; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: .88em; }
+/* JetBrains Mono would draw -> and => as arrow ligatures; keep them ASCII like the source.
+   A later `font` shorthand resets these, so pre.code and .code-head repeat them. */
+code, pre, .code-head { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.eyebrow {
+  font: 500 12px/1.2 var(--body);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---- top bar ---- */
+.bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding-block: 22px;
+}
+.mark { font: 600 22px/1 var(--display); letter-spacing: -.01em; text-decoration: none; }
+.mark em { font-style: italic; color: var(--lantern); font-weight: 500; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  font: 600 15px/1 var(--body);
+  padding: 13px 20px; border-radius: 999px;
+  text-decoration: none; border: 1px solid transparent;
+  transition: transform .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.btn[hidden] { display: none; }
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--lantern); color: #1A1204; }
+.btn-ghost { border-color: var(--rule); color: var(--text); }
+.btn-ghost:hover { border-color: var(--path); }
+.btn[aria-disabled="true"] { opacity: .75; cursor: default; }
+.btn[aria-disabled="true"]:hover { transform: none; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+/* ---- nav + alpha marks ---- */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.brand { display: flex; align-items: center; gap: 12px; }
+.tag { font: 600 11px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--path); border: 1px solid var(--path); border-radius: 999px; padding: 5px 9px; }
+.nav { display: flex; align-items: center; gap: 26px; font-size: 15px; }
+.nav a:not(.btn) { text-decoration: none; color: var(--muted); }
+.nav a:not(.btn):hover { color: var(--text); }
+
+/* ---- get the alpha ---- */
+.alpha { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 48px; margin-top: 36px; align-items: start; }
+.card { padding: 28px 30px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule); display: grid; gap: 14px; justify-items: start; }
+.card h3, .caveats h3 { font-size: 24px; }
+.card ul, .caveats ul { margin: 0; padding-left: 1.15em; display: grid; gap: 10px; }
+.card li::marker, .caveats li::marker { color: var(--lantern); }
+.caveats { display: grid; gap: 16px; padding-top: 28px; }
+
+/* ---- hero ---- */
+.hero {
+  display: grid; grid-template-columns: 1.25fr .75fr; gap: 48px; align-items: center;
+  padding-block: 56px 72px;
+}
+.hero h1 {
+  font-size: clamp(40px, 6.4vw, 76px);
+  line-height: 1.02; letter-spacing: -.025em;
+  font-variation-settings: "SOFT" 50, "opsz" 144;
+  margin-block: 18px 22px;
+}
+.hero h1 em { font-style: italic; color: var(--lantern); font-weight: 400; }
+.hero .lede { font-size: 19px; color: var(--text); opacity: .88; max-width: 52ch; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+
+.demo { min-width: 0; }
+.demo pre.code { font-size: 13px; }
+.demo figcaption { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.demo figcaption em { color: var(--lantern); }
+
+/* ---- sections ---- */
+section { padding-block: 64px; border-top: 1px solid var(--rule); }
+section > .wrap > h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.015em; margin-block: 10px 18px; }
+.sub { color: var(--muted); font-size: 17px; }
+
+/* ---- code teaser ---- */
+.teaser { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 8px; }
+.teaser > * { min-width: 0; }
+.teaser > .prose { max-width: none; }
+.teaser .sub { max-width: 64ch; }
+.teaser ol { margin: 22px 0 0; padding-left: 1.2em; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 48px; color: var(--text); }
+.teaser li::marker { color: var(--lantern); font-family: var(--display); font-weight: 600; }
+pre.code {
+  margin: 0; padding: 22px 24px; border-radius: 14px;
+  background: var(--code-bg); color: #DCD7C9;
+  font: 400 13.5px/1.65 var(--mono);
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;  /* after `font`, which resets them */
+  overflow-x: auto; border: 1px solid var(--rule);
+}
+pre.code .k { color: #E3A94B; }
+pre.code .t { color: #6CC4C8; }
+pre.code .c { color: #6B7390; font-style: italic; }
+pre.code .n { color: #D98C7A; }
+pre.code .s { color: #B9C98A; }
+pre.code .e { color: #F08C7E; }
+.code-head a { color: var(--path); }
+.code-head { display: flex; justify-content: space-between; font: 500 12px/1 var(--mono); color: var(--muted); margin-bottom: 10px; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+/* ---- ideas ---- */
+.ideas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px 56px; margin-top: 36px; }
+.idea h3 { font-size: 24px; margin-bottom: 8px; }
+.idea h3 code { color: var(--path); font-size: .8em; }
+.idea p { color: var(--text); opacity: .85; }
+
+/* ---- features ---- */
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; margin-top: 36px; }
+.fgroup h3 { font-size: 21px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); margin-bottom: 14px; }
+.fgroup ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.fgroup li { font-size: 15.5px; line-height: 1.5; padding-left: 18px; position: relative; }
+.fgroup li::before { content: ""; position: absolute; left: 0; top: .62em; width: 7px; height: 7px; border-radius: 2px; background: var(--lantern); }
+.fgroup li code { color: var(--path); }
+.fgroup li span { color: var(--muted); }
+
+/* ---- progress ---- */
+.tally { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; margin-block: 8px 28px; }
+.tally .big {
+  font: 400 clamp(64px, 11vw, 120px)/.9 var(--display);
+  font-variation-settings: "opsz" 144;
+  color: var(--lantern); letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+}
+.tally .of { font: 400 clamp(22px, 3vw, 32px)/1 var(--display); color: var(--muted); }
+.tally .of b { color: var(--text); font-weight: 500; }
+
+.spine {
+  display: flex; flex-wrap: wrap; gap: 14px 18px;
+  padding: 26px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule);
+}
+.part { display: grid; gap: 8px; }
+.part .label { font: 500 11px/1 var(--body); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+.cells { display: flex; flex-wrap: wrap; gap: 5px; }
+.cell {
+  width: 22px; height: 30px; border-radius: 3px;
+  background: var(--sealed); position: relative;
+}
+.cell.done { background: var(--lantern); }
+.cell.next { background: var(--path); box-shadow: 0 0 0 3px var(--path-soft); animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px var(--path-soft); } }
+@media (prefers-reduced-motion: reduce) { .cell.next { animation: none; } .btn { transition: none; } }
+.part.sealed .cells { max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 16px; font-size: 14px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 12px; height: 16px; border-radius: 2px; display: inline-block; }
+
+/* ---- now building ---- */
+.now {
+  margin-top: 40px; padding: 30px 32px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--path-soft), transparent 70%), var(--surface);
+  border: 1px solid var(--path);
+  display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; align-items: start;
+}
+.now .num { font: 400 64px/1 var(--display); color: var(--path); font-variant-numeric: tabular-nums; grid-row: span 3; }
+.now h3 { font-size: 30px; }
+.now .eyebrow { color: var(--path); }
+.now p { max-width: 62ch; opacity: .9; }
+
+/* ---- the chapters so far ---- */
+.parts-done { display: grid; gap: 0; margin-top: 28px; border-top: 1px solid var(--rule); }
+details { border-bottom: 1px solid var(--rule); }
+summary {
+  list-style: none; cursor: pointer;
+  display: grid; grid-template-columns: 70px 1fr auto; gap: 16px; align-items: baseline;
+  padding-block: 18px;
+}
+summary::-webkit-details-marker { display: none; }
+summary .roman { font: italic 500 22px/1 var(--display); color: var(--lantern); }
+summary .pname { font: 500 21px/1.25 var(--display); }
+summary .count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+summary .count::after { content: " +"; color: var(--lantern); }
+details[open] summary .count::after { content: " −"; }
+details .blurb { color: var(--muted); padding-left: 86px; margin-bottom: 12px; max-width: 72ch; }
+details ol { list-style: none; margin: 0 0 22px; padding-left: 86px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 32px; }
+details li { display: grid; grid-template-columns: 34px 1fr; font-size: 16px; }
+details li .ch { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; padding-top: 1px; }
+details li.is-next { color: var(--path); }
+
+.ahead {
+  margin-top: 28px; padding: 24px 28px; border-radius: 16px; border: 1px dashed var(--rule);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; align-items: center;
+}
+.ahead p { max-width: 58ch; color: var(--muted); }
+.ahead strong { color: var(--text); font-weight: 500; }
+
+/* ---- join ---- */
+.join { text-align: left; }
+.join .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+footer { padding-block: 36px 48px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+@media (max-width: 860px) {
+  .alpha { grid-template-columns: 1fr; }
+  .nav .wide { display: none; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .teaser ol { grid-template-columns: 1fr; }
+  .ideas { grid-template-columns: 1fr; gap: 28px; }
+  .features { grid-template-columns: 1fr 1fr; gap: 32px; }
+  details ol { grid-template-columns: 1fr; padding-left: 0; }
+  details .blurb { padding-left: 0; }
+  summary { grid-template-columns: 48px 1fr auto; }
+}
+@media (max-width: 520px) {
+  body { font-size: 16px; padding-inline: 16px; }
+  .bar .btn { padding: 10px 14px; font-size: 14px; }
+  .spine { padding: 18px 14px; }
+  .cell { width: 16px; height: 24px; }
+  .now { grid-template-columns: 1fr; padding: 24px 20px; }
+  .now .num { grid-row: auto; font-size: 48px; }
+  .features { grid-template-columns: 1fr; }
+}
+
+/* ---- demo ---- */
+.intro { padding-block: 28px 36px; }
+.intro h1 { font-size: clamp(32px, 5vw, 54px); letter-spacing: -.02em; margin-block: 10px 14px; }
+.play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding-bottom: 56px; }
+.play > * { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.stage { min-height: 220px; width: 100%; border-radius: 16px; border: 1px dashed var(--path); background: var(--path-soft); color: var(--text); font: 500 18px/1.4 var(--body); cursor: crosshair; }
+.play input { font: 400 16px var(--mono); padding: 12px 14px; border-radius: 10px; border: 1px solid var(--rule); background: var(--surface); color: var(--text); width: 100%; }
+.log { height: 340px; overflow-y: auto; margin: 0; }
+.rejects { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 28px; }
+.rejects > * { min-width: 0; }
+.rejects h3 { font-size: 22px; margin-bottom: 10px; }
+@media (max-width: 860px) { .play { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <span class="brand"><a class="mark" href="../index.html">Fable<em>Script</em></a><span class="tag">Alpha</span></span>
+    <a class="btn btn-ghost" href="../index.html">Back to the page</a>
+  </header>
+  <div class="intro">
+    <p class="eyebrow">Live demo</p>
+    <h1>A typed event handler, running here</h1>
+    <p class="sub prose">The browser's events go into a compiled FableScript program, and the program
+      writes each line below. Click the area, type in the box, or resize the window.</p>
+  </div>
+  <noscript><p>This demo needs JavaScript.</p></noscript>
+  <main class="play">
+    <div>
+      <button type="button" class="stage" id="stage">Click anywhere in here</button>
+      <input id="keys" type="text" placeholder="Type here" aria-label="Type to send key presses" autocomplete="off">
+    </div>
+    <div>
+      <div class="code-head"><span>what the program tracked</span><span id="count">0 events</span></div>
+      <pre class="code log" id="log" aria-live="polite"></pre>
+    </div>
+  </main>
+</div>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">The program</p>
+    <h2>All of it</h2>
+    <div class="code-head"><span>events.fab</span><a href="events.js">the compiled JavaScript</a></div>
+<pre class="code"><span class="c">// Foreign function: defined in JavaScript, typed here.</span>
+<span class="k">foreign</span> <span class="k">function</span> showLine(line : <span class="t">String</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span>
+
+<span class="k">data</span> <span class="t">Event</span> { Click | KeyPress | Resize }
+
+<span class="c">// What each event carries.</span>
+<span class="k">function</span> Payload(e : <span class="t">Event</span>) -&gt; <span class="t">Type</span> {
+  <span class="k">return</span> <span class="k">switch</span> e {
+    Click    =&gt; { x : <span class="t">Int</span>, y : <span class="t">Int</span> };
+    KeyPress =&gt; { key : <span class="t">String</span> };
+    Resize   =&gt; { width : <span class="t">Int</span>, height : <span class="t">Int</span> };
+  };
+}
+
+<span class="c">// What a handler is allowed to do.</span>
+<span class="k">effect</span> <span class="t">Analytics</span> { track(name : <span class="t">String</span>) -&gt; <span class="t">Unit</span>; }
+
+<span class="c">// Decide here what track means: put it on screen.</span>
+<span class="k">effect</span> <span class="k">function</span> save(name : <span class="t">String</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> showLine(strcat(<span class="s">"track: "</span>, name))!;
+}
+
+<span class="c">// Run a handler on one event.</span>
+<span class="k">effect</span> <span class="k">function</span> on(e : <span class="t">Event</span>, payload : Payload(e),
+                   handler : (Payload(e)) -{<span class="t">Analytics</span>}-&gt; <span class="t">Unit</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> <span class="k">handle</span> handler(payload) {
+    <span class="k">value</span> u =&gt; u;
+    track(name) =&gt; resume(save(name)!)
+  };
+}
+
+<span class="c">// The handlers. Each can track, and can do nothing else.</span>
+<span class="k">effect</span> <span class="k">function</span> logClick(p : Payload(Click)) -{<span class="t">Analytics</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> track(strcat(<span class="s">"click at "</span>, strcat(numToStr(p.x), strcat(<span class="s">", "</span>, numToStr(p.y)))))!;
+}
+
+<span class="k">effect</span> <span class="k">function</span> logKey(p : Payload(KeyPress)) -{<span class="t">Analytics</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> track(strcat(<span class="s">"key "</span>, p.key))!;
+}
+
+<span class="k">effect</span> <span class="k">function</span> logResize(p : Payload(Resize)) -{<span class="t">Analytics</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> track(strcat(<span class="s">"resize to "</span>, strcat(numToStr(p.width), strcat(<span class="s">" x "</span>, numToStr(p.height)))))!;
+}
+
+<span class="c">// The entries JavaScript calls, with plain JavaScript values.</span>
+<span class="k">effect</span> <span class="k">function</span> clicked(x : <span class="t">Int</span>, y : <span class="t">Int</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> on(Click, { x = x, y = y }, logClick)!;
+}
+
+<span class="k">effect</span> <span class="k">function</span> keyPressed(key : <span class="t">String</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> on(KeyPress, { key = key }, logKey)!;
+}
+
+<span class="k">effect</span> <span class="k">function</span> resized(width : <span class="t">Int</span>, height : <span class="t">Int</span>) -{<span class="t">IO</span>}-&gt; <span class="t">Unit</span> {
+  <span class="k">return</span> on(Resize, { width = width, height = height }, logResize)!;
+}
+
+<span class="k">foreign</span> <span class="k">export</span> { clicked, keyPressed, resized }</pre>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">The JavaScript side</p>
+    <h2>One function out, three calls in</h2>
+    <p class="sub prose">The program is compiled with <code>fable build events.fab --target script</code>.
+      This is the code on this page that talks to it.</p>
+    <pre class="code" id="glue-view" style="margin-top:24px"></pre>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Try to break it</p>
+    <h2>What the compiler refuses</h2>
+    <p class="sub prose">Each of these changes one line of <code>logKey</code>. Each message is the
+      start of the compiler's own.</p>
+    <div class="rejects">
+      <div><h3>Reading a field a key press doesn't have</h3>
+<pre class="code"><span class="k">return</span> track(strcat(<span class="s">"key "</span>, p.x))!;
+<span class="e">type error: record has no field x</span></pre></div>
+      <div><h3>Writing to the screen from a handler</h3>
+<pre class="code"><span class="k">return</span> showLine(p.key)!;
+<span class="e">type error: effect `-{IO}-&gt;` is performed but is not in the ambient effect row `-{Analytics}-&gt;`</span></pre></div>
+      <div><h3>Forgetting the <code>!</code></h3>
+<pre class="code"><span class="k">return</span> track(strcat(<span class="s">"key "</span>, p.key));
+<span class="e">type error: this call performs the effect `-{Analytics}-&gt;` but is not marked with `!`</span></pre></div>
+    </div>
+  </div>
+</section>
+
+<script id="glue">
+// The foreign function the program declares: it must be a global.
+function showLine(line) {
+  const log = document.getElementById("log");
+  log.textContent += line + "\n";
+  log.scrollTop = log.scrollHeight;
+}
+</script>
+<script src="events.js"></script>
+<script id="wiring">
+// The three foreign exports, called with plain JavaScript values.
+(() => {
+  let n = 0;
+  const sent = () => { n += 1; document.getElementById("count").textContent = n + (n === 1 ? " event" : " events"); };
+
+  document.getElementById("stage").addEventListener("click", (e) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    clicked(Math.round(e.clientX - box.left), Math.round(e.clientY - box.top));
+    sent();
+  });
+  document.getElementById("keys").addEventListener("keydown", (e) => { keyPressed(e.key); sent(); });
+  let timer;
+  window.addEventListener("resize", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { resized(window.innerWidth, window.innerHeight); sent(); }, 200);
+  });
+})();
+</script>
+<script>
+document.getElementById("glue-view").textContent =
+  ["glue", "wiring"].map(id => document.getElementById(id).textContent.trim()).join("\n\n");
+</script>
+</body>
+</html>
