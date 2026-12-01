@@ -1,0 +1,2036 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FableScript: hall of fame</title>
+<meta name="description" content="The authors whose papers FableScript's compiler and book lean on most, ranked by how often the project names them or cites their work.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..700,50;1,9..144,300..700,50&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ------------------------------------------------------------------
+   Night-and-lantern palette. Dark-first: the book is read by lamplight.
+   ink     #0E1320  the ground: blue-black, never neutral grey
+   vellum  #E9E4D6  body text: warm paper, not white
+   lantern #E3A94B  what is DONE: amber, the chapters that are lit
+   path    #6CC4C8  what is NEXT: the one chapter on the path ahead
+   dusk    #8A91A6  muted text, sealed chapters
+   ------------------------------------------------------------------ */
+:root {
+  color-scheme: dark;
+  --ground:   #0E1320;
+  --surface:  #151C2D;
+  --raised:   #1C2438;
+  --rule:     #2A3350;
+  --text:     #E9E4D6;
+  --muted:    #8A91A6;
+  --lantern:  #E3A94B;
+  --lantern-soft: rgba(227,169,75,.14);
+  --path:     #6CC4C8;
+  --path-soft: rgba(108,196,200,.16);
+  --sealed:   #252E46;
+  --code-bg:  #0A0F1A;
+  --kw:  #E3A94B;
+  --ty:  #6CC4C8;
+  --cm:  #6B7390;
+  --num: #D98C7A;
+
+  --display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --ground:  #EEF0F5;
+    --surface: #FFFFFF;
+    --raised:  #F6F7FA;
+    --rule:    #D3D8E4;
+    --text:    #161C2C;
+    --muted:   #5A6278;
+    --lantern: #A5670E;
+    --lantern-soft: rgba(165,103,14,.12);
+    --path:    #1C7F86;
+    --path-soft: rgba(28,127,134,.12);
+    --sealed:  #DADFEA;
+    --code-bg: #141A2A;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground:  #EEF0F5;
+  --surface: #FFFFFF;
+  --raised:  #F6F7FA;
+  --rule:    #D3D8E4;
+  --text:    #161C2C;
+  --muted:   #5A6278;
+  --lantern: #A5670E;
+  --lantern-soft: rgba(165,103,14,.12);
+  --path:    #1C7F86;
+  --path-soft: rgba(28,127,134,.12);
+  --sealed:  #DADFEA;
+  --code-bg: #141A2A;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font: 400 17px/1.6 var(--body);
+  padding-inline: 20px;
+}
+.wrap { max-width: 1040px; margin-inline: auto; }
+.prose { max-width: 64ch; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--path); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 500; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: .88em; }
+/* JetBrains Mono would draw -> and => as arrow ligatures; keep them ASCII like the source.
+   A later `font` shorthand resets these, so pre.code and .code-head repeat them. */
+code, pre, .code-head { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.eyebrow {
+  font: 500 12px/1.2 var(--body);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---- top bar ---- */
+.bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding-block: 22px;
+}
+.mark { font: 600 22px/1 var(--display); letter-spacing: -.01em; text-decoration: none; }
+.mark em { font-style: italic; color: var(--lantern); font-weight: 500; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  font: 600 15px/1 var(--body);
+  padding: 13px 20px; border-radius: 999px;
+  text-decoration: none; border: 1px solid transparent;
+  transition: transform .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.btn[hidden] { display: none; }
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--lantern); color: #1A1204; }
+.btn-ghost { border-color: var(--rule); color: var(--text); }
+.btn-ghost:hover { border-color: var(--path); }
+.btn[aria-disabled="true"] { opacity: .75; cursor: default; }
+.btn[aria-disabled="true"]:hover { transform: none; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+/* ---- nav + alpha marks ---- */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.brand { display: flex; align-items: center; gap: 12px; }
+.tag { font: 600 11px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--path); border: 1px solid var(--path); border-radius: 999px; padding: 5px 9px; }
+.nav { display: flex; align-items: center; gap: 26px; font-size: 15px; }
+.nav a:not(.btn) { text-decoration: none; color: var(--muted); }
+.nav a:not(.btn):hover { color: var(--text); }
+
+/* ---- get the alpha ---- */
+.alpha { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 48px; margin-top: 36px; align-items: start; }
+.card { padding: 28px 30px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule); display: grid; gap: 14px; justify-items: start; }
+.card h3, .caveats h3 { font-size: 24px; }
+.card ul, .caveats ul { margin: 0; padding-left: 1.15em; display: grid; gap: 10px; }
+.card li::marker, .caveats li::marker { color: var(--lantern); }
+.caveats { display: grid; gap: 16px; padding-top: 28px; }
+
+/* ---- hero ---- */
+.hero {
+  display: grid; grid-template-columns: 1.25fr .75fr; gap: 48px; align-items: center;
+  padding-block: 56px 72px;
+}
+.hero h1 {
+  font-size: clamp(40px, 6.4vw, 76px);
+  line-height: 1.02; letter-spacing: -.025em;
+  font-variation-settings: "SOFT" 50, "opsz" 144;
+  margin-block: 18px 22px;
+}
+.hero h1 em { font-style: italic; color: var(--lantern); font-weight: 400; }
+.hero .lede { font-size: 19px; color: var(--text); opacity: .88; max-width: 52ch; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+
+.demo { min-width: 0; }
+.demo pre.code { font-size: 12px; padding: 20px 16px; }
+.demo figcaption { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.demo figcaption em { color: var(--lantern); }
+
+/* ---- sections ---- */
+section { padding-block: 64px; border-top: 1px solid var(--rule); }
+section > .wrap > h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.015em; margin-block: 10px 18px; }
+.sub { color: var(--muted); font-size: 17px; }
+
+/* ---- code teaser ---- */
+.teaser { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 8px; }
+.teaser > * { min-width: 0; }
+.teaser > .prose { max-width: none; }
+.teaser .sub { max-width: 64ch; }
+.teaser ol { margin: 22px 0 0; padding-left: 1.2em; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 48px; color: var(--text); }
+.teaser li::marker { color: var(--lantern); font-family: var(--display); font-weight: 600; }
+pre.code {
+  margin: 0; padding: 22px 24px; border-radius: 14px;
+  background: var(--code-bg); color: #DCD7C9;
+  font: 400 13.5px/1.65 var(--mono);
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;  /* after `font`, which resets them */
+  overflow-x: auto; border: 1px solid var(--rule);
+}
+pre.code .k { color: #E3A94B; }
+pre.code .t { color: #6CC4C8; }
+pre.code .c { color: #6B7390; font-style: italic; }
+pre.code .n { color: #D98C7A; }
+pre.code .s { color: #B9C98A; }
+pre.code .e { color: #F08C7E; }
+.code-head a { color: var(--path); }
+.code-head { display: flex; justify-content: space-between; font: 500 12px/1 var(--mono); color: var(--muted); margin-bottom: 10px; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+/* ---- ideas ---- */
+.ideas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px 56px; margin-top: 36px; }
+.idea h3 { font-size: 24px; margin-bottom: 8px; }
+.idea h3 code { color: var(--path); font-size: .8em; }
+.idea p { color: var(--text); opacity: .85; }
+
+/* ---- features ---- */
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; margin-top: 36px; }
+.fgroup h3 { font-size: 21px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); margin-bottom: 14px; }
+.fgroup ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.fgroup li { font-size: 15.5px; line-height: 1.5; padding-left: 18px; position: relative; }
+.fgroup li::before { content: ""; position: absolute; left: 0; top: .62em; width: 7px; height: 7px; border-radius: 2px; background: var(--lantern); }
+.fgroup li code { color: var(--path); }
+.fgroup li span { color: var(--muted); }
+
+/* ---- progress ---- */
+.tally { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; margin-block: 8px 28px; }
+.tally .big {
+  font: 400 clamp(64px, 11vw, 120px)/.9 var(--display);
+  font-variation-settings: "opsz" 144;
+  color: var(--lantern); letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+}
+.tally .of { font: 400 clamp(22px, 3vw, 32px)/1 var(--display); color: var(--muted); }
+.tally .of b { color: var(--text); font-weight: 500; }
+
+.spine {
+  display: flex; flex-wrap: wrap; gap: 14px 18px;
+  padding: 26px; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule);
+}
+.part { display: grid; gap: 8px; }
+.part .label { font: 500 11px/1 var(--body); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+.cells { display: flex; flex-wrap: wrap; gap: 5px; }
+.cell {
+  width: 22px; height: 30px; border-radius: 3px;
+  background: var(--sealed); position: relative;
+}
+.cell.done { background: var(--lantern); }
+.cell.next { background: var(--path); box-shadow: 0 0 0 3px var(--path-soft); animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px var(--path-soft); } }
+@media (prefers-reduced-motion: reduce) { .cell.next { animation: none; } .btn { transition: none; } }
+.part.sealed .cells { max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 16px; font-size: 14px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 12px; height: 16px; border-radius: 2px; display: inline-block; }
+
+/* ---- now building ---- */
+.now {
+  margin-top: 40px; padding: 30px 32px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--path-soft), transparent 70%), var(--surface);
+  border: 1px solid var(--path);
+  display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; align-items: start;
+}
+.now .num { font: 400 64px/1 var(--display); color: var(--path); font-variant-numeric: tabular-nums; grid-row: span 3; }
+.now h3 { font-size: 30px; }
+.now .eyebrow { color: var(--path); }
+.now p { max-width: 62ch; opacity: .9; }
+
+/* ---- the chapters so far ---- */
+.parts-done { display: grid; gap: 0; margin-top: 28px; border-top: 1px solid var(--rule); }
+details { border-bottom: 1px solid var(--rule); }
+summary {
+  list-style: none; cursor: pointer;
+  display: grid; grid-template-columns: 70px 1fr auto; gap: 16px; align-items: baseline;
+  padding-block: 18px;
+}
+summary::-webkit-details-marker { display: none; }
+summary .roman { font: italic 500 22px/1 var(--display); color: var(--lantern); }
+summary .pname { font: 500 21px/1.25 var(--display); }
+summary .count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+summary .count::after { content: " +"; color: var(--lantern); }
+details[open] summary .count::after { content: " −"; }
+details .blurb { color: var(--muted); padding-left: 86px; margin-bottom: 12px; max-width: 72ch; }
+details ol { list-style: none; margin: 0 0 22px; padding-left: 86px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 32px; }
+details li { display: grid; grid-template-columns: 34px 1fr; font-size: 16px; }
+details li .ch { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; padding-top: 1px; }
+details li.is-next { color: var(--path); }
+
+.ahead {
+  margin-top: 28px; padding: 24px 28px; border-radius: 16px; border: 1px dashed var(--rule);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; align-items: center;
+}
+.ahead p { max-width: 58ch; color: var(--muted); }
+.ahead strong { color: var(--text); font-weight: 500; }
+
+/* ---- join ---- */
+.join { text-align: left; }
+.join .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+footer { padding-block: 36px 48px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+@media (max-width: 860px) {
+  .alpha { grid-template-columns: 1fr; }
+  .nav .wide { display: none; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .teaser ol { grid-template-columns: 1fr; }
+  .ideas { grid-template-columns: 1fr; gap: 28px; }
+  .features { grid-template-columns: 1fr 1fr; gap: 32px; }
+  details ol { grid-template-columns: 1fr; padding-left: 0; }
+  details .blurb { padding-left: 0; }
+  summary { grid-template-columns: 48px 1fr auto; }
+}
+@media (max-width: 520px) {
+  body { font-size: 16px; padding-inline: 16px; }
+  .bar .btn { padding: 10px 14px; font-size: 14px; }
+  .spine { padding: 18px 14px; }
+  .cell { width: 16px; height: 24px; }
+  .now { grid-template-columns: 1fr; padding: 24px 20px; }
+  .now .num { grid-row: auto; font-size: 48px; }
+  .features { grid-template-columns: 1fr; }
+}
+
+.hof-head { padding-block: 24px 8px; }
+.hof-head h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.05; margin-top: 10px; }
+.hof-head .sub { margin-top: 18px; }
+.podium { list-style: none; padding: 0; margin: 36px 0 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: end; }
+.medal { background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 22px 20px; display: grid; gap: 6px; }
+.medal.m1 { border-color: var(--lantern); background: var(--lantern-soft); padding-block: 34px; }
+.medal .place { font: 500 12px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.medal.m1 .place { color: var(--lantern); }
+.medal .mname { font: 500 24px/1.15 var(--display); }
+.medal .pscore { color: var(--muted); font-size: 15px; }
+h2.sec { font-size: 28px; margin-top: 52px; }
+.tablewrap { margin-top: 20px; overflow-x: auto; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); }
+table.hof { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+.hof th { text-align: left; font: 500 11.5px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 12px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.hof td { padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.hof tr:last-child td { border-bottom: 0; }
+.hof .rk { width: 3em; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.hof .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.hof td.sc { min-width: 150px; }
+.score { font-weight: 600; font-variant-numeric: tabular-nums; display: block; }
+.meter { display: block; height: 5px; border-radius: 3px; background: var(--sealed); margin-top: 5px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--lantern); }
+/* the landing page styles bare details, summary and li for its chapter list: undo that here */
+.hof td.who { width: 100%; }
+.who details { border: 0; }
+.who details summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding-block: 0; }
+.who details li { display: list-item; font-size: inherit; }
+.who details ul.works { display: block; list-style: disc; }
+.who details summary::-webkit-details-marker { display: none; }
+.who details summary:hover .nm { text-decoration: underline; text-decoration-color: var(--lantern); text-underline-offset: 3px; }
+.nm { font-weight: 500; }
+.wk { color: var(--muted); font-size: 13.5px; }
+.who .works { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; }
+.works .yr { margin-left: 8px; font-variant-numeric: tabular-nums; opacity: .8; }
+.how { margin-top: 8px; color: var(--muted); font-size: 13.5px; }
+.redact { display: inline-block; max-width: 100%; height: 1.05em; background: #000; border-radius: 2px; vertical-align: -0.12em; }
+:root[data-theme="light"] .redact { background: #111; }
+details.more { margin-top: 28px; }
+details.more > summary { cursor: pointer; color: var(--lantern); font-weight: 500; padding: 8px 0; }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 36px; margin-top: 22px; }
+.rules h3 { font-size: 19px; margin-bottom: 6px; }
+.rules p, .rules li { color: var(--muted); font-size: 15.5px; }
+.rules ul { margin: 8px 0 0; padding-left: 18px; }
+.fine { margin-top: 34px; color: var(--muted); font-size: 14.5px; max-width: 70ch; }
+@media (max-width: 720px) {
+  .podium { grid-template-columns: 1fr; }
+  .medal.m1 { padding-block: 22px; order: -1; }
+  .hof .hidesm { display: none; }
+  .hof td, .hof th { padding-inline: 7px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <span class="brand"><a class="mark" href="index.html">Fable<em>Script</em></a><span class="tag">Alpha</span></span>
+    <a class="btn btn-ghost" href="index.html">Back to the page</a>
+  </header>
+
+  <div class="hof-head">
+    <p class="eyebrow">Standing on shoulders</p>
+    <h1>Hall of fame</h1>
+    <p class="sub prose">FableScript is built from other people's ideas. This is the list of the authors whose
+      papers the project leans on most, counted from the project's own files: the more it names a person
+      or cites their work, the higher they stand.</p>
+  </div>
+
+  <ol class="podium" aria-label="The top three">
+<li class="medal m1">
+  <span class="place">First</span>
+  <span class="mname">Andreas Abel</span>
+  <span class="pscore">1,470 points · 8 works</span>
+</li>
+<li class="medal m2">
+  <span class="place">Second</span>
+  <span class="mname">Conor McBride</span>
+  <span class="pscore">1,249 points · 11 works</span>
+</li>
+<li class="medal m3">
+  <span class="place">Third</span>
+  <span class="mname">Jesper Cockx</span>
+  <span class="pscore">1,149 points · 4 works</span>
+</li>
+  </ol>
+
+  <h2 class="sec">The ranking</h2>
+  <p class="sub prose">145 authors of the 110 works the book cites. Open a name to see the works and the count.</p>
+  <div class="tablewrap">
+  <table class="hof">
+<thead><tr><th class="rk">#</th><th>Name</th><th class="n hidesm" title="src/ and lib/, the compiler and its library">Compiler</th><th class="n hidesm" title="the chapters">Book</th><th class="n hidesm" title="the design documents and the two guides">Design</th><th class="n hidesm" title="work orders, research notes and plans">Notes</th><th>Points</th></tr></thead>
+<tbody>
+<tr>
+  <td class="rk">1</td>
+  <td class="who"><details><summary><span class="nm">Andreas Abel</span><span class="wk">8 works</span></summary>
+    <ul class="works"><li>foetus: Termination Checker for Simple Functional Programs<span class="yr">1998</span></li><li>Higher-Order Dynamic Pattern Unification for Dependent Types and Records<span class="yr">2011</span></li><li>Copatterns<span class="yr">2013</span></li><li>Normalization by Evaluation: Dependent Types and Impredicativity<span class="yr">2013</span></li><li>Elaborating Dependent (Co)pattern Matching<span class="yr">2018</span></li><li>A Predicative Analysis of Structural Recursion<span class="yr">2002</span></li><li>Decidability of Conversion for Type Theory in Type Theory<span class="yr">2018</span></li><li>On Irrelevance and Algorithmic Equality in Predicative Type Theory<span class="yr">2012</span></li></ul>
+    <p class="how">compiler: named 64×, cited 133× · book: named 48×, cited 39× · design: named 61×, cited 82× · notes: named 132×, cited 3×</p></details></td>
+  <td class="n hidesm">197</td>
+  <td class="n hidesm">87</td>
+  <td class="n hidesm">143</td>
+  <td class="n hidesm">135</td>
+  <td class="sc"><span class="score">1,470</span><span class="meter"><i style="width:100%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">2</td>
+  <td class="who"><details><summary><span class="nm">Conor McBride</span><span class="wk">11 works</span></summary>
+    <ul class="works"><li>Productive Coprogramming with Guarded Recursion<span class="yr">2013</span></li><li>The Gentle Art of Levitation<span class="yr">2010</span></li><li>Eliminating Dependent Pattern Matching<span class="yr">2006</span></li><li>Type Inference in Context<span class="yr">2010</span></li><li>Dependently Typed Functional Programs and their Proofs<span class="yr">1999</span></li><li>Crude but Effective Stratification<span class="yr">2011</span></li><li>Generic Programming within Dependently Typed Programming<span class="yr">2003</span></li><li>The View from the Left<span class="yr">2004</span></li><li>Inductive Families Need Not Store Their Indices<span class="yr">2004</span></li><li>Everybody's Got To Be Somewhere<span class="yr">2018</span></li><li>Functional Pearl: I Am Not a Number, I Am a Free Variable<span class="yr">2004</span></li></ul>
+    <p class="how">compiler: named 65×, cited 91× · book: named 39×, cited 38× · design: named 68×, cited 76× · notes: named 105×, cited 1×</p></details></td>
+  <td class="n hidesm">156</td>
+  <td class="n hidesm">77</td>
+  <td class="n hidesm">144</td>
+  <td class="n hidesm">106</td>
+  <td class="sc"><span class="score">1,249</span><span class="meter"><i style="width:85%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">3</td>
+  <td class="who"><details><summary><span class="nm">Jesper Cockx</span><span class="wk">4 works</span></summary>
+    <ul class="works"><li>Pattern Matching Without K<span class="yr">2014</span></li><li>Dependent Pattern Matching and Proof-Relevant Unification<span class="yr">2017</span></li><li>Elaborating Dependent (Co)pattern Matching<span class="yr">2018</span></li><li>Definitional Proof-Irrelevance without K<span class="yr">2019</span></li></ul>
+    <p class="how">compiler: named 38×, cited 108× · book: named 34×, cited 38× · design: named 59×, cited 84× · notes: named 58×, cited 5×</p></details></td>
+  <td class="n hidesm">146</td>
+  <td class="n hidesm">72</td>
+  <td class="n hidesm">143</td>
+  <td class="n hidesm">63</td>
+  <td class="sc"><span class="score">1,149</span><span class="meter"><i style="width:78%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">4</td>
+  <td class="who"><details><summary><span class="nm">Robert Atkey</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Productive Coprogramming with Guarded Recursion<span class="yr">2013</span></li><li>The Syntax and Semantics of Quantitative Type Theory<span class="yr">2018</span></li></ul>
+    <p class="how">compiler: named 45×, cited 83× · book: named 19×, cited 20× · design: named 46×, cited 57× · notes: named 92×, cited 3×</p></details></td>
+  <td class="n hidesm">128</td>
+  <td class="n hidesm">39</td>
+  <td class="n hidesm">103</td>
+  <td class="n hidesm">95</td>
+  <td class="sc"><span class="score">930</span><span class="meter"><i style="width:63%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">5</td>
+  <td class="who"><details><summary><span class="nm">N. G. de Bruijn</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Lambda Calculus Notation with Nameless Dummies<span class="yr">1972</span></li></ul>
+    <p class="how">compiler: named 96×, cited 7× · book: named 28×, cited 5× · design: named 63×, cited 6× · notes: named 79×</p></details></td>
+  <td class="n hidesm">103</td>
+  <td class="n hidesm">33</td>
+  <td class="n hidesm">69</td>
+  <td class="n hidesm">79</td>
+  <td class="sc"><span class="score">728</span><span class="meter"><i style="width:50%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">6</td>
+  <td class="who"><details><summary><span class="nm">Brigitte Pientka</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Higher-Order Dynamic Pattern Unification for Dependent Types and Records<span class="yr">2011</span></li><li>Copatterns<span class="yr">2013</span></li></ul>
+    <p class="how">compiler: named 22×, cited 87× · book: named 14×, cited 14× · design: named 9×, cited 48× · notes: named 47×, cited 3×</p></details></td>
+  <td class="n hidesm">109</td>
+  <td class="n hidesm">28</td>
+  <td class="n hidesm">57</td>
+  <td class="n hidesm">50</td>
+  <td class="sc"><span class="score">684</span><span class="meter"><i style="width:47%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">7</td>
+  <td class="who"><details><summary><span class="nm">Thierry Coquand</span><span class="wk">7 works</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2016</span></li><li>An Analysis of Girard's Paradox<span class="yr">1986</span></li><li>Pattern Matching with Dependent Types<span class="yr">1992</span></li><li>Some Remarks about Impredicativity<span class="yr">2020</span></li><li>An Algorithm for Type-Checking Dependent Types<span class="yr">1996</span></li><li>A Logical Framework with Dependently Typed Records<span class="yr">2005</span></li><li>Universe of Bishop Sets<span class="yr">2016</span></li></ul>
+    <p class="how">compiler: named 39×, cited 23× · book: named 25×, cited 26× · design: named 42×, cited 28× · notes: named 104×</p></details></td>
+  <td class="n hidesm">62</td>
+  <td class="n hidesm">51</td>
+  <td class="n hidesm">70</td>
+  <td class="n hidesm">104</td>
+  <td class="sc"><span class="score">645</span><span class="meter"><i style="width:44%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">8</td>
+  <td class="who"><details><summary><span class="nm">Ulf Norell</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Towards a Practical Programming Language Based on Dependent Type Theory<span class="yr">2007</span></li></ul>
+    <p class="how">compiler: named 30×, cited 57× · book: named 11×, cited 4× · design: named 18×, cited 34× · notes: named 110×, cited 3×</p></details></td>
+  <td class="n hidesm">87</td>
+  <td class="n hidesm">15</td>
+  <td class="n hidesm">52</td>
+  <td class="n hidesm">113</td>
+  <td class="sc"><span class="score">610</span><span class="meter"><i style="width:41%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">9</td>
+  <td class="who"><details><summary><span class="nm">Amir M. Ben-Amram</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>The Size-Change Principle for Program Termination<span class="yr">2001</span></li><li>Monotonicity Constraints for Termination in the Integer Domain<span class="yr">2011</span></li></ul>
+    <p class="how">compiler: named 30×, cited 48× · book: named 26×, cited 15× · design: named 12×, cited 40× · notes: named 48×, cited 6×</p></details></td>
+  <td class="n hidesm">78</td>
+  <td class="n hidesm">41</td>
+  <td class="n hidesm">52</td>
+  <td class="n hidesm">54</td>
+  <td class="sc"><span class="score">593</span><span class="meter"><i style="width:40%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">10</td>
+  <td class="who"><details><summary><span class="nm">Dominique Devriese</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Pattern Matching Without K<span class="yr">2014</span></li><li>On the Bright Side of Type Classes: Instance Arguments in Agda<span class="yr">2011</span></li></ul>
+    <p class="how">compiler: named 17×, cited 40× · book: named 13×, cited 16× · design: named 19×, cited 29× · notes: named 49×, cited 5×</p></details></td>
+  <td class="n hidesm">57</td>
+  <td class="n hidesm">29</td>
+  <td class="n hidesm">48</td>
+  <td class="n hidesm">54</td>
+  <td class="sc"><span class="score">465</span><span class="meter"><i style="width:32%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">11</td>
+  <td class="who"><details><summary><span class="nm">Frank Piessens</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Pattern Matching Without K<span class="yr">2014</span></li><li>On the Bright Side of Type Classes: Instance Arguments in Agda<span class="yr">2011</span></li></ul>
+    <p class="how">compiler: named 9×, cited 40× · book: named 13×, cited 16× · design: named 12×, cited 29× · notes: named 42×, cited 5×</p></details></td>
+  <td class="n hidesm">49</td>
+  <td class="n hidesm">29</td>
+  <td class="n hidesm">41</td>
+  <td class="n hidesm">47</td>
+  <td class="sc"><span class="score">412</span><span class="meter"><i style="width:28%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">12</td>
+  <td class="who"><details><summary><span class="nm">Matthieu Sozeau</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Definitional Proof-Irrelevance without K<span class="yr">2019</span></li></ul>
+    <p class="how">compiler: named 18×, cited 32× · book: named 3×, cited 11× · design: named 11×, cited 37× · notes: named 61×, cited 3×</p></details></td>
+  <td class="n hidesm">50</td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">48</td>
+  <td class="n hidesm">64</td>
+  <td class="sc"><span class="score">402</span><span class="meter"><i style="width:27%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">13</td>
+  <td class="who"><details><summary><span class="nm">Nicolas Tabareau</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Observational Equality: Now For Good<span class="yr">2022</span></li><li>Definitional Proof-Irrelevance without K<span class="yr">2019</span></li></ul>
+    <p class="how">compiler: named 18×, cited 32× · book: named 4×, cited 12× · design: named 13×, cited 37× · notes: named 44×, cited 3×</p></details></td>
+  <td class="n hidesm">50</td>
+  <td class="n hidesm">16</td>
+  <td class="n hidesm">50</td>
+  <td class="n hidesm">47</td>
+  <td class="sc"><span class="score">395</span><span class="meter"><i style="width:27%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">14</td>
+  <td class="who"><details><summary><span class="nm">James McKinna</span><span class="wk">6 works</span></summary>
+    <ul class="works"><li>Eliminating Dependent Pattern Matching<span class="yr">2006</span></li><li>Type Inference in Context<span class="yr">2010</span></li><li>Abstracting Extensible Data Types: Or, Rows by Any Other Name<span class="yr">2019</span></li><li>The View from the Left<span class="yr">2004</span></li><li>Inductive Families Need Not Store Their Indices<span class="yr">2004</span></li><li>Functional Pearl: I Am Not a Number, I Am a Free Variable<span class="yr">2004</span></li></ul>
+    <p class="how">compiler: named 20×, cited 20× · book: named 15×, cited 17× · design: named 20×, cited 28× · notes: named 38×</p></details></td>
+  <td class="n hidesm">40</td>
+  <td class="n hidesm">32</td>
+  <td class="n hidesm">48</td>
+  <td class="n hidesm">38</td>
+  <td class="sc"><span class="score">390</span><span class="meter"><i style="width:27%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">15</td>
+  <td class="who"><details><summary><span class="nm">Daan Leijen</span><span class="wk">3 works</span></summary>
+    <ul class="works"><li>Extensible Records with Scoped Labels<span class="yr">2005</span></li><li>Type Directed Compilation of Row-Typed Algebraic Effects<span class="yr">2017</span></li><li>Tail Recursion Modulo Context: An Equational Approach<span class="yr">2023</span></li></ul>
+    <p class="how">compiler: named 13×, cited 11× · book: named 21×, cited 19× · design: named 27×, cited 41× · notes: named 36×, cited 2×</p></details></td>
+  <td class="n hidesm">24</td>
+  <td class="n hidesm">40</td>
+  <td class="n hidesm">68</td>
+  <td class="n hidesm">38</td>
+  <td class="sc"><span class="score">390</span><span class="meter"><i style="width:27%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">16</td>
+  <td class="who"><details><summary><span class="nm">Rasmus Ejlers Møgelberg</span><span class="wk">5 works</span></summary>
+    <ul class="works"><li>The Clocks Are Ticking: No More Delays!<span class="yr">2017</span></li><li>First Steps in Synthetic Guarded Domain Theory<span class="yr">2012</span></li><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2022</span></li><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2019</span></li><li>Denotational Semantics for Guarded Dependent Type Theory<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 7×, cited 33× · book: named 6×, cited 13× · design: named 17×, cited 49× · notes: named 35×</p></details></td>
+  <td class="n hidesm">40</td>
+  <td class="n hidesm">19</td>
+  <td class="n hidesm">66</td>
+  <td class="n hidesm">35</td>
+  <td class="sc"><span class="score">384</span><span class="meter"><i style="width:26%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">17</td>
+  <td class="who"><details><summary><span class="nm">András Kovács</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Elaboration with First-Class Implicit Function Types<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 20×, cited 30× · book: named 12×, cited 5× · design: named 17×, cited 17× · notes: named 53×</p></details></td>
+  <td class="n hidesm">50</td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">34</td>
+  <td class="n hidesm">53</td>
+  <td class="sc"><span class="score">372</span><span class="meter"><i style="width:25%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">18</td>
+  <td class="who"><details><summary><span class="nm">Gaëtan Gilbert</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Definitional Proof-Irrelevance without K<span class="yr">2019</span></li></ul>
+    <p class="how">compiler: named 10×, cited 32× · book: named 9×, cited 11× · design: named 5×, cited 37× · notes: named 23×, cited 3×</p></details></td>
+  <td class="n hidesm">42</td>
+  <td class="n hidesm">20</td>
+  <td class="n hidesm">42</td>
+  <td class="n hidesm">26</td>
+  <td class="sc"><span class="score">338</span><span class="meter"><i style="width:23%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">19</td>
+  <td class="who"><details><summary><span class="nm">Gaster</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Polymorphic Type System for Extensible Records and Variants<span class="yr">1996</span></li></ul>
+    <p class="how">compiler: named 9×, cited 8× · book: named 15×, cited 10× · design: named 24×, cited 31× · notes: named 30×, cited 4×</p></details></td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">25</td>
+  <td class="n hidesm">55</td>
+  <td class="n hidesm">34</td>
+  <td class="sc"><span class="score">287</span><span class="meter"><i style="width:20%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">20</td>
+  <td class="who"><details><summary><span class="nm">Edwin Brady</span><span class="wk">3 works</span></summary>
+    <ul class="works"><li>Idris 2: Quantitative Type Theory in Practice<span class="yr">2021</span></li><li>Elaborator Reflection: Extending Idris in Idris<span class="yr">2016</span></li><li>Inductive Families Need Not Store Their Indices<span class="yr">2004</span></li></ul>
+    <p class="how">compiler: named 16×, cited 12× · book: named 6×, cited 8× · design: named 24×, cited 14× · notes: named 49×, cited 3×</p></details></td>
+  <td class="n hidesm">28</td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">38</td>
+  <td class="n hidesm">52</td>
+  <td class="sc"><span class="score">282</span><span class="meter"><i style="width:19%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">21</td>
+  <td class="who"><details><summary><span class="nm">Leonardo de Moura</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Tabled Typeclass Resolution<span class="yr">2020</span></li><li>'do' Unchained<span class="yr">2022</span></li></ul>
+    <p class="how">compiler: named 7×, cited 29× · book: named 5×, cited 9× · design: named 5×, cited 15× · notes: named 36×, cited 8×</p></details></td>
+  <td class="n hidesm">36</td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">20</td>
+  <td class="n hidesm">44</td>
+  <td class="sc"><span class="score">270</span><span class="meter"><i style="width:18%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">22</td>
+  <td class="who"><details><summary><span class="nm">Sebastian Ullrich</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Tabled Typeclass Resolution<span class="yr">2020</span></li><li>'do' Unchained<span class="yr">2022</span></li></ul>
+    <p class="how">compiler: named 4×, cited 29× · book: named 5×, cited 9× · design: named 2×, cited 15× · notes: named 34×, cited 8×</p></details></td>
+  <td class="n hidesm">33</td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">42</td>
+  <td class="sc"><span class="score">250</span><span class="meter"><i style="width:17%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">23</td>
+  <td class="who"><details><summary><span class="nm">Gordon Plotkin</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Algebraic Operations and Generic Effects<span class="yr">2003</span></li><li>Handling Algebraic Effects<span class="yr">2013</span></li></ul>
+    <p class="how">compiler: named 13×, cited 6× · book: named 12×, cited 11× · design: named 16×, cited 18× · notes: named 22×, cited 2×</p></details></td>
+  <td class="n hidesm">19</td>
+  <td class="n hidesm">23</td>
+  <td class="n hidesm">34</td>
+  <td class="n hidesm">24</td>
+  <td class="sc"><span class="score">237</span><span class="meter"><i style="width:16%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">24</td>
+  <td class="who"><details><summary><span class="nm">Matija Pretnar</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Programming with Algebraic Effects and Handlers<span class="yr">2015</span></li><li>Handling Algebraic Effects<span class="yr">2013</span></li></ul>
+    <p class="how">compiler: named 8×, cited 10× · book: named 12×, cited 12× · design: named 12×, cited 25× · notes: named 11×, cited 4×</p></details></td>
+  <td class="n hidesm">18</td>
+  <td class="n hidesm">24</td>
+  <td class="n hidesm">37</td>
+  <td class="n hidesm">15</td>
+  <td class="sc"><span class="score">233</span><span class="meter"><i style="width:16%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">25</td>
+  <td class="who"><details><summary><span class="nm">Antonius J. C. Hurkens</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Simplification of Girard's Paradox<span class="yr">1995</span></li></ul>
+    <p class="how">compiler: named 18×, cited 2× · book: named 21×, cited 2× · design: named 23×, cited 7× · notes: named 13×</p></details></td>
+  <td class="n hidesm">20</td>
+  <td class="n hidesm">23</td>
+  <td class="n hidesm">30</td>
+  <td class="n hidesm">13</td>
+  <td class="sc"><span class="score">222</span><span class="meter"><i style="width:15%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">26</td>
+  <td class="who"><details><summary><span class="nm">Mario Carneiro</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>The Type Theory of Lean<span class="yr">2019</span></li></ul>
+    <p class="how">compiler: named 15×, cited 19× · book: named 1×, cited 2× · design: named 11×, cited 13× · notes: named 26×, cited 1×</p></details></td>
+  <td class="n hidesm">34</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">24</td>
+  <td class="n hidesm">27</td>
+  <td class="sc"><span class="score">220</span><span class="meter"><i style="width:15%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">27</td>
+  <td class="who"><details><summary><span class="nm">Neil D. Jones</span><span class="wk">4 works</span></summary>
+    <ul class="works"><li>Partial Evaluation and Automatic Program Generation<span class="yr">1993</span></li><li>The Size-Change Principle for Program Termination<span class="yr">2001</span></li><li>Termination Analysis of the Untyped λ-Calculus<span class="yr">2004</span></li><li>Termination Analysis of Higher-Order Functional Programs<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: cited 25× · book: cited 15× · design: cited 29×</p></details></td>
+  <td class="n hidesm">25</td>
+  <td class="n hidesm">15</td>
+  <td class="n hidesm">29</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">203</span><span class="meter"><i style="width:14%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">28</td>
+  <td class="who"><details><summary><span class="nm">Patrick Bahr</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>The Clocks Are Ticking: No More Delays!<span class="yr">2017</span></li></ul>
+    <p class="how">compiler: named 10×, cited 17× · book: named 2×, cited 3× · design: named 15×, cited 15× · notes: named 19×</p></details></td>
+  <td class="n hidesm">27</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">30</td>
+  <td class="n hidesm">19</td>
+  <td class="sc"><span class="score">202</span><span class="meter"><i style="width:14%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">29</td>
+  <td class="who"><details><summary><span class="nm">Hedberg</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Coherence Theorem for Martin-Löf's Type Theory<span class="yr">1998</span></li></ul>
+    <p class="how">compiler: named 7×, cited 4× · book: named 8×, cited 4× · design: named 47×, cited 3× · notes: named 20×</p></details></td>
+  <td class="n hidesm">11</td>
+  <td class="n hidesm">12</td>
+  <td class="n hidesm">50</td>
+  <td class="n hidesm">20</td>
+  <td class="sc"><span class="score">200</span><span class="meter"><i style="width:14%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">30</td>
+  <td class="who"><details><summary><span class="nm">Andrea Vezzosi</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2022</span></li><li>Decidability of Conversion for Type Theory in Type Theory<span class="yr">2018</span></li></ul>
+    <p class="how">compiler: named 7×, cited 16× · book: named 2×, cited 6× · design: named 5×, cited 21× · notes: named 23×</p></details></td>
+  <td class="n hidesm">23</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">26</td>
+  <td class="n hidesm">23</td>
+  <td class="sc"><span class="score">191</span><span class="meter"><i style="width:13%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">31</td>
+  <td class="who"><details><summary><span class="nm">Philip Wadler</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>How to Make Ad-hoc Polymorphism Less Ad Hoc<span class="yr">1989</span></li></ul>
+    <p class="how">compiler: named 10×, cited 5× · book: named 8×, cited 7× · design: named 11×, cited 6× · notes: named 33×</p></details></td>
+  <td class="n hidesm">15</td>
+  <td class="n hidesm">15</td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">33</td>
+  <td class="sc"><span class="score">172</span><span class="meter"><i style="width:12%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">32</td>
+  <td class="who"><details><summary><span class="nm">Robert Pollack</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Dependently Typed Records in Type Theory<span class="yr">2002</span></li><li>A Logical Framework with Dependently Typed Records<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 12×, cited 4× · book: named 6×, cited 6× · design: named 13×, cited 7× · notes: named 29×, cited 2×</p></details></td>
+  <td class="n hidesm">16</td>
+  <td class="n hidesm">12</td>
+  <td class="n hidesm">20</td>
+  <td class="n hidesm">31</td>
+  <td class="sc"><span class="score">171</span><span class="meter"><i style="width:12%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">33</td>
+  <td class="who"><details><summary><span class="nm">Dale Miller</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Logic Programming Language with Lambda-Abstraction, Function Variables, and Simple Unification<span class="yr">1991</span></li></ul>
+    <p class="how">compiler: named 6×, cited 8× · book: named 18×, cited 6× · design: named 6×, cited 8× · notes: named 6×</p></details></td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">24</td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">6</td>
+  <td class="sc"><span class="score">162</span><span class="meter"><i style="width:11%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">34</td>
+  <td class="who"><details><summary><span class="nm">Thorsten Altenkirch</span><span class="wk">3 works</span></summary>
+    <ul class="works"><li>Generic Programming within Dependently Typed Programming<span class="yr">2003</span></li><li>Containers: Constructing Strictly Positive Types<span class="yr">2005</span></li><li>A Predicative Analysis of Structural Recursion<span class="yr">2002</span></li></ul>
+    <p class="how">compiler: named 15×, cited 5× · book: named 8×, cited 6× · design: named 7×, cited 1× · notes: named 17×</p></details></td>
+  <td class="n hidesm">20</td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">17</td>
+  <td class="sc"><span class="score">155</span><span class="meter"><i style="width:11%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">35</td>
+  <td class="who"><details><summary><span class="nm">Arthur Charguéraud</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Improving Type Error Messages in OCaml<span class="yr">2015</span></li><li>The Locally Nameless Representation<span class="yr">2012</span></li></ul>
+    <p class="how">compiler: named 9×, cited 15× · book: named 6×, cited 5× · design: named 2×, cited 6× · notes: named 5×, cited 1×</p></details></td>
+  <td class="n hidesm">24</td>
+  <td class="n hidesm">11</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">6</td>
+  <td class="sc"><span class="score">151</span><span class="meter"><i style="width:10%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">36</td>
+  <td class="who"><details><summary><span class="nm">Chin Soon Lee</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>The Size-Change Principle for Program Termination<span class="yr">2001</span></li></ul>
+    <p class="how">compiler: named 1×, cited 15× · book: cited 9× · design: cited 18× · notes: named 20×</p></details></td>
+  <td class="n hidesm">16</td>
+  <td class="n hidesm">9</td>
+  <td class="n hidesm">18</td>
+  <td class="n hidesm">20</td>
+  <td class="sc"><span class="score">147</span><span class="meter"><i style="width:10%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">37</td>
+  <td class="who"><details><summary><span class="nm">Simon Peyton Jones</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Compiling without Continuations<span class="yr">2017</span></li></ul>
+    <p class="how">compiler: named 19×, cited 3× · book: cited 1× · design: named 13×, cited 4× · notes: named 21×</p></details></td>
+  <td class="n hidesm">22</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">21</td>
+  <td class="sc"><span class="score">146</span><span class="meter"><i style="width:10%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">38</td>
+  <td class="who"><details><summary><span class="nm">Grathwohl</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>The Clocks Are Ticking: No More Delays!<span class="yr">2017</span></li></ul>
+    <p class="how">compiler: named 3×, cited 17× · book: named 2×, cited 3× · design: named 2×, cited 15× · notes: named 11×</p></details></td>
+  <td class="n hidesm">20</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">11</td>
+  <td class="sc"><span class="score">140</span><span class="meter"><i style="width:10%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">39</td>
+  <td class="who"><details><summary><span class="nm"><span class="redact" style="width:7.3em" role="img" aria-label="classified"></span></span><span class="wk">1 work</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2021</span></li></ul>
+    <p class="how">compiler: named 10×, cited 2× · book: named 1×, cited 1× · design: named 24×, cited 5× · notes: named 26×</p></details></td>
+  <td class="n hidesm">12</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">29</td>
+  <td class="n hidesm">26</td>
+  <td class="sc"><span class="score">138</span><span class="meter"><i style="width:9%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">40</td>
+  <td class="who"><details><summary><span class="nm">Didier Rémy</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Type Inference for Records in a Natural Extension of ML<span class="yr">1994</span></li></ul>
+    <p class="how">compiler: named 6×, cited 2× · book: named 8×, cited 5× · design: named 11×, cited 11× · notes: named 17×, cited 1×</p></details></td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">13</td>
+  <td class="n hidesm">22</td>
+  <td class="n hidesm">18</td>
+  <td class="sc"><span class="score">133</span><span class="meter"><i style="width:9%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">41</td>
+  <td class="who"><details><summary><span class="nm">Mark P. Jones</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Polymorphic Type System for Extensible Records and Variants<span class="yr">1996</span></li></ul>
+    <p class="how">compiler: cited 8× · book: cited 10× · design: cited 31× · notes: cited 4×</p></details></td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">31</td>
+  <td class="n hidesm">4</td>
+  <td class="sc"><span class="score">128</span><span class="meter"><i style="width:9%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">42</td>
+  <td class="who"><details><summary><span class="nm">Benjamin C. Pierce</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Interaction Trees<span class="yr">2020</span></li><li>Local Type Inference<span class="yr">2000</span></li></ul>
+    <p class="how">compiler: named 6×, cited 11× · book: named 4×, cited 7× · design: named 3×, cited 7× · notes: named 6×</p></details></td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">11</td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">6</td>
+  <td class="sc"><span class="score">127</span><span class="meter"><i style="width:9%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">43</td>
+  <td class="who"><details><summary><span class="nm">Stephen Blott</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>How to Make Ad-hoc Polymorphism Less Ad Hoc<span class="yr">1989</span></li></ul>
+    <p class="how">compiler: named 4×, cited 5× · book: named 8×, cited 7× · design: named 7×, cited 6× · notes: named 20×</p></details></td>
+  <td class="n hidesm">9</td>
+  <td class="n hidesm">15</td>
+  <td class="n hidesm">13</td>
+  <td class="n hidesm">20</td>
+  <td class="sc"><span class="score">127</span><span class="meter"><i style="width:9%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">44</td>
+  <td class="who"><details><summary><span class="nm"><span class="redact" style="width:5.6em" role="img" aria-label="classified"></span></span><span class="wk">1 work</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2022</span></li></ul>
+    <p class="how">compiler: named 1×, cited 13× · book: named 1×, cited 5× · design: named 2×, cited 20× · notes: named 7×</p></details></td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">22</td>
+  <td class="n hidesm">7</td>
+  <td class="sc"><span class="score">125</span><span class="meter"><i style="width:9%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">45</td>
+  <td class="who"><details><summary><span class="nm"><span class="redact" style="width:9.5em" role="img" aria-label="classified"></span></span><span class="wk">1 work</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2021</span></li></ul>
+    <p class="how">compiler: named 9×, cited 2× · book: named 1×, cited 1× · design: named 19×, cited 5× · notes: named 19×</p></details></td>
+  <td class="n hidesm">11</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">24</td>
+  <td class="n hidesm">19</td>
+  <td class="sc"><span class="score">117</span><span class="meter"><i style="width:8%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">46</td>
+  <td class="who"><details><summary><span class="nm">Peter Dybjer</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Inductive Families<span class="yr">1994</span></li></ul>
+    <p class="how">compiler: named 12×, cited 5× · book: named 3×, cited 3× · design: named 12× · notes: named 7×</p></details></td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">12</td>
+  <td class="n hidesm">7</td>
+  <td class="sc"><span class="score">117</span><span class="meter"><i style="width:8%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">47</td>
+  <td class="who"><details><summary><span class="nm">James Chapman</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>The Gentle Art of Levitation<span class="yr">2010</span></li></ul>
+    <p class="how">compiler: named 5×, cited 5× · book: named 5×, cited 4× · design: named 7×, cited 8× · notes: named 17×, cited 1×</p></details></td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">9</td>
+  <td class="n hidesm">15</td>
+  <td class="n hidesm">18</td>
+  <td class="sc"><span class="score">115</span><span class="meter"><i style="width:8%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">48</td>
+  <td class="who"><details><summary><span class="nm">Turner</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Local Type Inference<span class="yr">2000</span></li></ul>
+    <p class="how">compiler: named 6×, cited 10× · book: named 5×, cited 6× · design: named 3×, cited 3× · notes: named 6×</p></details></td>
+  <td class="n hidesm">16</td>
+  <td class="n hidesm">11</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">6</td>
+  <td class="sc"><span class="score">115</span><span class="meter"><i style="width:8%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">49</td>
+  <td class="who"><details><summary><span class="nm">Anton Setzer</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Copatterns<span class="yr">2013</span></li></ul>
+    <p class="how">compiler: named 7×, cited 6× · book: named 4×, cited 6× · design: named 5×, cited 7× · notes: named 5×, cited 1×</p></details></td>
+  <td class="n hidesm">13</td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">12</td>
+  <td class="n hidesm">6</td>
+  <td class="sc"><span class="score">112</span><span class="meter"><i style="width:8%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">50</td>
+  <td class="who"><details><summary><span class="nm">Neel Krishnaswami</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Bidirectional Typing<span class="yr">2021</span></li></ul>
+    <p class="how">compiler: named 12×, cited 8× · book: named 3×, cited 4× · design: named 1×, cited 1× · notes: named 7×</p></details></td>
+  <td class="n hidesm">20</td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">7</td>
+  <td class="sc"><span class="score">112</span><span class="meter"><i style="width:8%"></i></span></td>
+</tr>
+</tbody>
+  </table>
+  </div>
+  <details class="more"><summary>The other 95 authors</summary>
+  <div class="tablewrap">
+  <table class="hof">
+<thead><tr><th class="rk">#</th><th>Name</th><th class="n hidesm" title="src/ and lib/, the compiler and its library">Compiler</th><th class="n hidesm" title="the chapters">Book</th><th class="n hidesm" title="the design documents and the two guides">Design</th><th class="n hidesm" title="work orders, research notes and plans">Notes</th><th>Points</th></tr></thead>
+<tbody>
+<tr>
+  <td class="rk">51</td>
+  <td class="who"><details><summary><span class="nm">Adam Gundry</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Type Inference in Context<span class="yr">2010</span></li></ul>
+    <p class="how">compiler: named 5×, cited 4× · book: named 9×, cited 10× · design: named 1×, cited 2× · notes: named 10×</p></details></td>
+  <td class="n hidesm">9</td>
+  <td class="n hidesm">19</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">10</td>
+  <td class="sc"><span class="score">109</span><span class="meter"><i style="width:7%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">52</td>
+  <td class="who"><details><summary><span class="nm"><span class="redact" style="width:15.1em" role="img" aria-label="classified"></span></span><span class="wk">1 work</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2013</span></li></ul>
+    <p class="how">compiler: cited 14× · book: cited 1× · design: cited 23×</p></details></td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">23</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">105</span><span class="meter"><i style="width:7%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">53</td>
+  <td class="who"><details><summary><span class="nm">Healfdene Goguen</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Eliminating Dependent Pattern Matching<span class="yr">2006</span></li></ul>
+    <p class="how">compiler: named 3×, cited 7× · book: named 1×, cited 1× · design: named 7×, cited 17× · notes: named 7×</p></details></td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">24</td>
+  <td class="n hidesm">7</td>
+  <td class="sc"><span class="score">101</span><span class="meter"><i style="width:7%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">54</td>
+  <td class="who"><details><summary><span class="nm">Daniel Selsam</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Tabled Typeclass Resolution<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 1×, cited 10× · book: named 3×, cited 4× · design: named 1×, cited 7× · notes: named 13×</p></details></td>
+  <td class="n hidesm">11</td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">13</td>
+  <td class="sc"><span class="score">94</span><span class="meter"><i style="width:6%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">55</td>
+  <td class="who"><details><summary><span class="nm">David Thrane Christiansen</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Elaborator Reflection: Extending Idris in Idris<span class="yr">2016</span></li><li>Checking Dependent Types with Normalization by Evaluation: A Tutorial<span class="yr">2019</span></li></ul>
+    <p class="how">compiler: named 6×, cited 3× · book: named 6×, cited 6× · design: named 6×, cited 1× · notes: named 6×</p></details></td>
+  <td class="n hidesm">9</td>
+  <td class="n hidesm">12</td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">6</td>
+  <td class="sc"><span class="score">92</span><span class="meter"><i style="width:6%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">56</td>
+  <td class="who"><details><summary><span class="nm">Jana Dunfield</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Bidirectional Typing<span class="yr">2021</span></li></ul>
+    <p class="how">compiler: named 7×, cited 8× · book: named 3×, cited 4× · design: named 1×, cited 1× · notes: named 7×</p></details></td>
+  <td class="n hidesm">15</td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">7</td>
+  <td class="sc"><span class="score">92</span><span class="meter"><i style="width:6%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">57</td>
+  <td class="who"><details><summary><span class="nm">Oscar Waddell</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Fixing Letrec<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 2×, cited 15× · book: named 1×, cited 1× · design: named 3×, cited 3× · notes: named 3×</p></details></td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">89</span><span class="meter"><i style="width:6%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">58</td>
+  <td class="who"><details><summary><span class="nm">R. Kent Dybvig</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Fixing Letrec<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 2×, cited 15× · book: named 1×, cited 1× · design: named 3×, cited 3× · notes: named 3×</p></details></td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">89</span><span class="meter"><i style="width:6%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">59</td>
+  <td class="who"><details><summary><span class="nm">Dipanwita Sarkar</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Fixing Letrec<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 2×, cited 15× · book: named 1×, cited 1× · design: named 2×, cited 3× · notes: named 3×</p></details></td>
+  <td class="n hidesm">17</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">87</span><span class="meter"><i style="width:6%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">60</td>
+  <td class="who"><details><summary><span class="nm">David Thibodeau</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Copatterns<span class="yr">2013</span></li></ul>
+    <p class="how">compiler: named 2×, cited 6× · book: named 4×, cited 6× · design: named 3×, cited 7× · notes: named 3×, cited 1×</p></details></td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">4</td>
+  <td class="sc"><span class="score">86</span><span class="meter"><i style="width:6%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">61</td>
+  <td class="who"><details><summary><span class="nm">Bohr</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Termination Analysis of the Untyped λ-Calculus<span class="yr">2004</span></li></ul>
+    <p class="how">compiler: named 4×, cited 4× · book: named 3×, cited 3× · design: named 3×, cited 5× · notes: named 17×</p></details></td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">17</td>
+  <td class="sc"><span class="score">83</span><span class="meter"><i style="width:6%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">62</td>
+  <td class="who"><details><summary><span class="nm">Sereni</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Termination Analysis of Higher-Order Functional Programs<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 4×, cited 5× · book: named 2×, cited 2× · design: named 2×, cited 5× · notes: named 19×</p></details></td>
+  <td class="n hidesm">9</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">19</td>
+  <td class="sc"><span class="score">81</span><span class="meter"><i style="width:6%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">63</td>
+  <td class="who"><details><summary><span class="nm">Gabriel Scherer</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Tail Modulo Cons<span class="yr">2021</span></li><li>On Irrelevance and Algorithmic Equality in Predicative Type Theory<span class="yr">2012</span></li></ul>
+    <p class="how">compiler: named 9×, cited 2× · book: named 3×, cited 3× · design: named 2×, cited 1× · notes: named 11×</p></details></td>
+  <td class="n hidesm">11</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">11</td>
+  <td class="sc"><span class="score">79</span><span class="meter"><i style="width:5%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">64</td>
+  <td class="who"><details><summary><span class="nm">Bizjak</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Denotational Semantics for Guarded Dependent Type Theory<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 5×, cited 1× · book: cited 1× · design: named 11×, cited 8× · notes: named 14×</p></details></td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">19</td>
+  <td class="n hidesm">14</td>
+  <td class="sc"><span class="score">79</span><span class="meter"><i style="width:5%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">65</td>
+  <td class="who"><details><summary><span class="nm">Pierre-Évariste Dagand</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>The Gentle Art of Levitation<span class="yr">2010</span></li></ul>
+    <p class="how">compiler: named 2×, cited 5× · book: named 5×, cited 4× · design: named 2×, cited 8× · notes: named 2×, cited 1×</p></details></td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">9</td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">78</span><span class="meter"><i style="width:5%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">66</td>
+  <td class="who"><details><summary><span class="nm">Venanzio Capretta</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>General Recursion via Coinductive Types<span class="yr">2005</span></li><li>Modelling General Recursion in Type Theory<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 5×, cited 2× · book: named 4×, cited 4× · design: named 5×, cited 3× · notes: named 4×</p></details></td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">4</td>
+  <td class="sc"><span class="score">72</span><span class="meter"><i style="width:5%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">67</td>
+  <td class="who"><details><summary><span class="nm">Shriram Krishnamurthi</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Type-Error Ablation and AI Coding Agents<span class="yr">2026</span></li></ul>
+    <p class="how">compiler: named 3×, cited 1× · book: named 2×, cited 2× · design: named 3×, cited 11× · notes: named 4×, cited 12×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">16</td>
+  <td class="sc"><span class="score">72</span><span class="meter"><i style="width:5%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">68</td>
+  <td class="who"><details><summary><span class="nm">Andrej Bauer</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Programming with Algebraic Effects and Handlers<span class="yr">2015</span></li></ul>
+    <p class="how">compiler: named 1×, cited 4× · book: named 3×, cited 4× · design: named 4×, cited 8× · notes: named 4×, cited 2×</p></details></td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">12</td>
+  <td class="n hidesm">6</td>
+  <td class="sc"><span class="score">71</span><span class="meter"><i style="width:5%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">69</td>
+  <td class="who"><details><summary><span class="nm">Robin Milner</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Principal Type-Schemes for Functional Programs<span class="yr">1982</span></li></ul>
+    <p class="how">compiler: named 4× · book: named 11×, cited 2× · design: named 4× · notes: named 5×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">13</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">5</td>
+  <td class="sc"><span class="score">68</span><span class="meter"><i style="width:5%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">70</td>
+  <td class="who"><details><summary><span class="nm">Matthew Flatt</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Type-Error Ablation and AI Coding Agents<span class="yr">2026</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: named 2×, cited 2× · design: named 3×, cited 11× · notes: named 6×, cited 12×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">14</td>
+  <td class="n hidesm">18</td>
+  <td class="sc"><span class="score">66</span><span class="meter"><i style="width:4%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">71</td>
+  <td class="who"><details><summary><span class="nm">Öhman</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Decidability of Conversion for Type Theory in Type Theory<span class="yr">2018</span></li></ul>
+    <p class="how">compiler: named 5×, cited 3× · book: named 1×, cited 1× · design: named 2×, cited 1× · notes: named 17×</p></details></td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">17</td>
+  <td class="sc"><span class="score">61</span><span class="meter"><i style="width:4%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">72</td>
+  <td class="who"><details><summary><span class="nm">Magalhães</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Generic Deriving Mechanism for Haskell<span class="yr">2010</span></li></ul>
+    <p class="how">compiler: named 8× · book: named 1×, cited 1× · design: named 1× · notes: named 20×</p></details></td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">20</td>
+  <td class="sc"><span class="score">60</span><span class="meter"><i style="width:4%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">73</td>
+  <td class="who"><details><summary><span class="nm">Lars Birkedal</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>First Steps in Synthetic Guarded Domain Theory<span class="yr">2012</span></li></ul>
+    <p class="how">compiler: named 7×, cited 1× · book: cited 1× · design: named 6×, cited 3× · notes: named 6×</p></details></td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">9</td>
+  <td class="n hidesm">6</td>
+  <td class="sc"><span class="score">59</span><span class="meter"><i style="width:4%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">74</td>
+  <td class="who"><details><summary><span class="nm"><span class="redact" style="width:4.5em" role="img" aria-label="classified"></span></span><span class="wk">1 work</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2016</span></li></ul>
+    <p class="how">compiler: named 5×, cited 3× · book: cited 1× · design: named 6×, cited 4× · notes: named 1×</p></details></td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">56</span><span class="meter"><i style="width:4%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">75</td>
+  <td class="who"><details><summary><span class="nm">Neil Ghani</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Containers: Constructing Strictly Positive Types<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 3×, cited 1× · book: named 3×, cited 2× · design: named 2× · notes: named 17×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">17</td>
+  <td class="sc"><span class="score">52</span><span class="meter"><i style="width:4%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">76</td>
+  <td class="who"><details><summary><span class="nm">Frank Pfenning</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Refinement Types for ML<span class="yr">1991</span></li><li>Dependent Types in Practical Programming<span class="yr">1999</span></li></ul>
+    <p class="how">compiler: named 5× · book: named 4×, cited 4× · design: cited 1× · notes: named 5×</p></details></td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">5</td>
+  <td class="sc"><span class="score">51</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">77</td>
+  <td class="who"><details><summary><span class="nm">Peter Morris</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>The Gentle Art of Levitation<span class="yr">2010</span></li></ul>
+    <p class="how">compiler: cited 5× · book: cited 4× · design: cited 8× · notes: cited 1×</p></details></td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">49</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">78</td>
+  <td class="who"><details><summary><span class="nm">Hongwei Xi</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Dependent Types in Practical Programming<span class="yr">1999</span></li><li>Guarded Recursive Datatype Constructors<span class="yr">2003</span></li></ul>
+    <p class="how">compiler: named 3×, cited 1× · book: named 3×, cited 5× · design: named 1×, cited 1× · notes: named 1×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">45</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">79</td>
+  <td class="who"><details><summary><span class="nm">Dominic Orchard</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Graded Modal Dependent Type Theory<span class="yr">2021</span></li></ul>
+    <p class="how">compiler: named 6× · book: named 1×, cited 1× · design: named 4×, cited 1× · notes: named 5×</p></details></td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">5</td>
+  <td class="sc"><span class="score">45</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">80</td>
+  <td class="who"><details><summary><span class="nm">Bart Jacobs</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Object semantics from terminal coalgebras (Reichel; Jacobs)<span class="yr">1996</span></li><li>Introduction to Coalgebra<span class="yr">2016</span></li></ul>
+    <p class="how">compiler: named 4× · book: named 2×, cited 2× · design: named 4×, cited 3× · notes: named 1×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">43</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">81</td>
+  <td class="who"><details><summary><span class="nm"><span class="redact" style="width:2.8em" role="img" aria-label="classified"></span></span><span class="wk">1 work</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2016</span></li></ul>
+    <p class="how">compiler: named 3×, cited 3× · book: cited 1× · design: named 3×, cited 4× · notes: named 1×</p></details></td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">7</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">42</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">82</td>
+  <td class="who"><details><summary><span class="nm"><span class="redact" style="width:3.4em" role="img" aria-label="classified"></span></span><span class="wk">1 work</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2019</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: named 3×, cited 3× · design: named 3×, cited 3× · notes: named 3×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">41</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">83</td>
+  <td class="who"><details><summary><span class="nm">Ken Thompson</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Reflections on Trusting Trust<span class="yr">1984</span></li></ul>
+    <p class="how">book: named 3×, cited 3× · design: named 8×, cited 2× · notes: named 2×</p></details></td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">2</td>
+  <td class="sc"><span class="score">40</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">84</td>
+  <td class="who"><details><summary><span class="nm">William R. Cook</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>On Understanding Data Abstraction, Revisited<span class="yr">2009</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 2×, cited 2× · design: named 7×, cited 3×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">10</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">40</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">85</td>
+  <td class="who"><details><summary><span class="nm">Takeyama</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Logical Framework with Dependently Typed Records<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 2×, cited 2× · book: named 1×, cited 2× · design: named 1×, cited 1× · notes: named 10×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">10</td>
+  <td class="sc"><span class="score">39</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">86</td>
+  <td class="who"><details><summary><span class="nm">Klaus Ostermann</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Effekt: Capability-Passing Style for Type- and Effect-Safe, Extensible Effect Handlers in Scala<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 4× · book: named 1×, cited 1× · design: named 2×, cited 4× · notes: named 4×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">4</td>
+  <td class="sc"><span class="score">38</span><span class="meter"><i style="width:3%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">87</td>
+  <td class="who"><details><summary><span class="nm">Maurer</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Compiling without Continuations<span class="yr">2017</span></li></ul>
+    <p class="how">compiler: named 2×, cited 3× · book: cited 1× · design: named 2×, cited 4× · notes: named 1×</p></details></td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">36</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">88</td>
+  <td class="who"><details><summary><span class="nm">Bach Poulsen</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Intrinsically-Typed Definitional Interpreters for Imperative Languages<span class="yr">2018</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 2×, cited 2× · design: named 5×, cited 3× · notes: named 3×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">35</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">89</td>
+  <td class="who"><details><summary><span class="nm">Jacques Garrigue</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Programming with Polymorphic Variants<span class="yr">1998</span></li></ul>
+    <p class="how">compiler: named 3×, cited 1× · book: named 2×, cited 2× · notes: named 7×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">7</td>
+  <td class="sc"><span class="score">35</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">90</td>
+  <td class="who"><details><summary><span class="nm">Per Martin-Löf</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Intuitionistic Type Theory<span class="yr">1984</span></li></ul>
+    <p class="how">compiler: named 6× · book: named 2×, cited 1× · notes: named 1×</p></details></td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">34</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">91</td>
+  <td class="who"><details><summary><span class="nm">Xia</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Interaction Trees<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 2×, cited 1× · book: named 1×, cited 1× · design: named 2×, cited 4× · notes: named 4×</p></details></td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">4</td>
+  <td class="sc"><span class="score">34</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">92</td>
+  <td class="who"><details><summary><span class="nm">Hiroshi Nakano</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Modality for Recursion<span class="yr">2000</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 3×, cited 2× · design: named 2×, cited 2× · notes: named 3×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">30</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">93</td>
+  <td class="who"><details><summary><span class="nm">Martin Hofmann</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>The Groupoid Interpretation of Type Theory<span class="yr">1998</span></li></ul>
+    <p class="how">compiler: named 2×, cited 1× · book: named 2×, cited 2× · design: named 2×, cited 1×</p></details></td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">30</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">94</td>
+  <td class="who"><details><summary><span class="nm">Thomas Streicher</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>The Groupoid Interpretation of Type Theory<span class="yr">1998</span></li></ul>
+    <p class="how">compiler: named 2×, cited 1× · book: named 2×, cited 2× · design: named 2×, cited 1×</p></details></td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">30</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">95</td>
+  <td class="who"><details><summary><span class="nm">Abbott</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Containers: Constructing Strictly Positive Types<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: named 3×, cited 2× · notes: named 5×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">5</td>
+  <td class="sc"><span class="score">28</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">96</td>
+  <td class="who"><details><summary><span class="nm">Ariola</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Compiling without Continuations<span class="yr">2017</span></li></ul>
+    <p class="how">compiler: named 1×, cited 3× · book: cited 1× · design: cited 4×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">27</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">97</td>
+  <td class="who"><details><summary><span class="nm"><span class="redact" style="width:2.8em" role="img" aria-label="classified"></span></span><span class="wk">1 work</span></summary>
+    <ul class="works"><li><span class="redact" style="width:20.7em" role="img" aria-label="classified"></span><span class="yr">2016</span></li></ul>
+    <p class="how">compiler: named 1×, cited 3× · book: cited 1× · design: cited 4×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">27</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">98</td>
+  <td class="who"><details><summary><span class="nm">Downen</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Compiling without Continuations<span class="yr">2017</span></li></ul>
+    <p class="how">compiler: named 1×, cited 3× · book: cited 1× · design: cited 4×</p></details></td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">27</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">99</td>
+  <td class="who"><details><summary><span class="nm">Harley Eades III</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Graded Modal Dependent Type Theory<span class="yr">2021</span></li></ul>
+    <p class="how">compiler: named 3× · book: named 1×, cited 1× · design: named 2×, cited 1× · notes: named 3×</p></details></td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">27</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">100</td>
+  <td class="who"><details><summary><span class="nm">Zhaohui Luo</span><span class="wk">3 works</span></summary>
+    <ul class="works"><li>Coercive Subtyping<span class="yr">1999</span></li><li>Coercive Subtyping: Theory and Implementation<span class="yr">2013</span></li><li>An Extended Calculus of Constructions<span class="yr">1990</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 4× · design: named 1×, cited 2× · notes: named 1×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">26</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">101</td>
+  <td class="who"><details><summary><span class="nm">John Power</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Algebraic Operations and Generic Effects<span class="yr">2003</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 3×, cited 3× · design: named 1×, cited 1×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">6</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">26</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">102</td>
+  <td class="who"><details><summary><span class="nm">Dijkstra</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Generic Deriving Mechanism for Haskell<span class="yr">2010</span></li></ul>
+    <p class="how">compiler: named 3× · book: named 1×, cited 1× · design: named 2× · notes: named 3×</p></details></td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">25</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">103</td>
+  <td class="who"><details><summary><span class="nm">Jan Rutten</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Universal Coalgebra: a Theory of Systems<span class="yr">2000</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 1×, cited 2× · design: named 2×, cited 1× · notes: named 1×, cited 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">2</td>
+  <td class="sc"><span class="score">25</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">104</td>
+  <td class="who"><details><summary><span class="nm">Malecha</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Interaction Trees<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 2×, cited 1× · book: cited 1× · design: named 1×, cited 4×</p></details></td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">25</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">105</td>
+  <td class="who"><details><summary><span class="nm">Wouter Swierstra</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Data Types à la Carte<span class="yr">2008</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 2×, cited 3× · design: named 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">25</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">106</td>
+  <td class="who"><details><summary><span class="nm">Bove</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Modelling General Recursion in Type Theory<span class="yr">2005</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 2×, cited 2× · notes: named 4×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">4</td>
+  <td class="sc"><span class="score">24</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">107</td>
+  <td class="who"><details><summary><span class="nm">David A. Wheeler</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Fully Countering Trusting Trust through Diverse Double-Compiling<span class="yr">2009</span></li></ul>
+    <p class="how">book: named 1×, cited 1× · design: named 8× · notes: named 2×</p></details></td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">8</td>
+  <td class="n hidesm">2</td>
+  <td class="sc"><span class="score">24</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">108</td>
+  <td class="who"><details><summary><span class="nm">Acar</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Extensible Programming with First-Class Cases<span class="yr">2006</span></li></ul>
+    <p class="how">compiler: named 3× · book: named 1×, cited 1× · notes: named 5×</p></details></td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">5</td>
+  <td class="sc"><span class="score">23</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">109</td>
+  <td class="who"><details><summary><span class="nm">Luis Damas</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Principal Type-Schemes for Functional Programs<span class="yr">1982</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 3×, cited 2×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">5</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">23</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">110</td>
+  <td class="who"><details><summary><span class="nm">Andres Löh</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>True Sums of Products<span class="yr">2014</span></li><li>A Generic Deriving Mechanism for Haskell<span class="yr">2010</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 2×, cited 2× · notes: named 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">21</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">111</td>
+  <td class="who"><details><summary><span class="nm">Blume</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Extensible Programming with First-Class Cases<span class="yr">2006</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 1×, cited 1× · design: named 1× · notes: named 5×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">5</td>
+  <td class="sc"><span class="score">21</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">112</td>
+  <td class="who"><details><summary><span class="nm">Gomard</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Partial Evaluation and Automatic Program Generation<span class="yr">1993</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: named 1×, cited 1× · design: named 2×, cited 1× · notes: named 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">21</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">113</td>
+  <td class="who"><details><summary><span class="nm">Sestoft</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Partial Evaluation and Automatic Program Generation<span class="yr">1993</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: named 1×, cited 1× · design: named 2×, cited 1× · notes: named 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">21</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">114</td>
+  <td class="who"><details><summary><span class="nm">He</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Interaction Trees<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: cited 1× · design: cited 4× · notes: named 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">20</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">115</td>
+  <td class="who"><details><summary><span class="nm">Hur</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Interaction Trees<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: cited 1× · design: cited 4× · notes: named 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">20</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">116</td>
+  <td class="who"><details><summary><span class="nm">Schwinghammer</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>First Steps in Synthetic Guarded Domain Theory<span class="yr">2012</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: cited 1× · design: named 1×, cited 3× · notes: named 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">20</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">117</td>
+  <td class="who"><details><summary><span class="nm">Støvring</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>First Steps in Synthetic Guarded Domain Theory<span class="yr">2012</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: cited 1× · design: named 1×, cited 3× · notes: named 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">20</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">118</td>
+  <td class="who"><details><summary><span class="nm">Zakowski</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Interaction Trees<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: cited 1× · design: cited 4× · notes: named 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">20</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">119</td>
+  <td class="who"><details><summary><span class="nm">Andrew Tolmach</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Intrinsically-Typed Definitional Interpreters for Imperative Languages<span class="yr">2018</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 2× · design: cited 3×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">19</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">120</td>
+  <td class="who"><details><summary><span class="nm">Eelco Visser</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Intrinsically-Typed Definitional Interpreters for Imperative Languages<span class="yr">2018</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 2× · design: cited 3×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">19</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">121</td>
+  <td class="who"><details><summary><span class="nm">Robbert Krebbers</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Intrinsically-Typed Definitional Interpreters for Imperative Languages<span class="yr">2018</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 2× · design: cited 3×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">19</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">122</td>
+  <td class="who"><details><summary><span class="nm">Rouvoet</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Intrinsically-Typed Definitional Interpreters for Imperative Languages<span class="yr">2018</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 2× · design: cited 3×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">19</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">123</td>
+  <td class="who"><details><summary><span class="nm">Zdancewic</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Interaction Trees<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 1×, cited 1× · book: cited 1× · design: cited 4×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">19</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">124</td>
+  <td class="who"><details><summary><span class="nm">Anton Lorenzen</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Tail Recursion Modulo Context: An Equational Approach<span class="yr">2023</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 1×, cited 1× · design: named 2×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">18</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">125</td>
+  <td class="who"><details><summary><span class="nm">Brachthäuser</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Effekt: Capability-Passing Style for Type- and Effect-Safe, Extensible Effect Handlers in Scala<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 1× · design: cited 4×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">18</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">126</td>
+  <td class="who"><details><summary><span class="nm">Schuster</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Effekt: Capability-Passing Style for Type- and Effect-Safe, Extensible Effect Handlers in Scala<span class="yr">2020</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 1× · design: cited 4×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">4</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">18</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">127</td>
+  <td class="who"><details><summary><span class="nm">Clément</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Tail Modulo Cons<span class="yr">2021</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 1×, cited 2×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">17</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">128</td>
+  <td class="who"><details><summary><span class="nm">Chae</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Extensible Programming with First-Class Cases<span class="yr">2006</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 1×, cited 1× · notes: named 2×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">2</td>
+  <td class="sc"><span class="score">16</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">129</td>
+  <td class="who"><details><summary><span class="nm">Hagino</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Categorical Programming Language<span class="yr">1987</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 1× · design: named 2×, cited 1×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">16</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">130</td>
+  <td class="who"><details><summary><span class="nm">Mitchell Wand</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Complete Type Inference for Simple Objects<span class="yr">1987</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 1× · design: cited 1× · notes: named 3×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">3</td>
+  <td class="sc"><span class="score">15</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">131</td>
+  <td class="who"><details><summary><span class="nm">Reichel</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Object semantics from terminal coalgebras (Reichel; Jacobs)<span class="yr">1996</span></li></ul>
+    <p class="how">compiler: named 2× · book: cited 1× · design: named 1×, cited 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">15</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">132</td>
+  <td class="who"><details><summary><span class="nm">de Vries</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>True Sums of Products<span class="yr">2014</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 1×, cited 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">14</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">133</td>
+  <td class="who"><details><summary><span class="nm">Soloviev</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Coercive Subtyping: Theory and Implementation<span class="yr">2013</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 1× · design: named 1×, cited 1×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">14</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">134</td>
+  <td class="who"><details><summary><span class="nm">William D. Clinger</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Proper Tail Recursion and Space Efficiency<span class="yr">1998</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 1×, cited 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">14</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">135</td>
+  <td class="who"><details><summary><span class="nm">Xue</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Coercive Subtyping: Theory and Implementation<span class="yr">2013</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 1× · design: named 1×, cited 1×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">14</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">136</td>
+  <td class="who"><details><summary><span class="nm">Yasuhiko Minamide</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Functional Representation of Data Structures with a Hole<span class="yr">1998</span></li></ul>
+    <p class="how">compiler: named 2× · book: named 1×, cited 1×</p></details></td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">14</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">137</td>
+  <td class="who"><details><summary><span class="nm">J. Garrett Morris</span><span class="wk">2 works</span></summary>
+    <ul class="works"><li>Variations on Variants<span class="yr">2016</span></li><li>Abstracting Extensible Data Types: Or, Rows by Any Other Name<span class="yr">2019</span></li></ul>
+    <p class="how">book: cited 3× · design: cited 2×</p></details></td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">13</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">138</td>
+  <td class="who"><details><summary><span class="nm">Pujet</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Observational Equality: Now For Good<span class="yr">2022</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 1× · design: named 1× · notes: named 1×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">13</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">139</td>
+  <td class="who"><details><summary><span class="nm">Johan Jeuring</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>A Generic Deriving Mechanism for Haskell<span class="yr">2010</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 1× · notes: named 1×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">1</td>
+  <td class="sc"><span class="score">11</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">140</td>
+  <td class="who"><details><summary><span class="nm">Chiyan Chen</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Guarded Recursive Datatype Constructors<span class="yr">2003</span></li></ul>
+    <p class="how">compiler: cited 1× · book: cited 2×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">10</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">141</td>
+  <td class="who"><details><summary><span class="nm">Freeman</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Refinement Types for ML<span class="yr">1991</span></li></ul>
+    <p class="how">compiler: named 1× · book: named 1×, cited 1×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">10</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">142</td>
+  <td class="who"><details><summary><span class="nm">Gang Chen</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Guarded Recursive Datatype Constructors<span class="yr">2003</span></li></ul>
+    <p class="how">compiler: cited 1× · book: cited 2×</p></details></td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">10</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">143</td>
+  <td class="who"><details><summary><span class="nm">Guy L. Steele Jr.</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Debunking the “Expensive Procedure Call” Myth<span class="yr">1977</span></li></ul>
+    <p class="how">book: named 1×, cited 2×</p></details></td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">3</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">9</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">144</td>
+  <td class="who"><details><summary><span class="nm">Frédéric Bour</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Tail Modulo Cons<span class="yr">2021</span></li></ul>
+    <p class="how">book: cited 2×</p></details></td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">2</td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">6</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+<tr>
+  <td class="rk">145</td>
+  <td class="who"><details><summary><span class="nm">Moon</span><span class="wk">1 work</span></summary>
+    <ul class="works"><li>Graded Modal Dependent Type Theory<span class="yr">2021</span></li></ul>
+    <p class="how">book: cited 1× · design: cited 1×</p></details></td>
+  <td class="n hidesm">·</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">1</td>
+  <td class="n hidesm">·</td>
+  <td class="sc"><span class="score">5</span><span class="meter"><i style="width:2%"></i></span></td>
+</tr>
+</tbody>
+  </table>
+  </div>
+  </details>
+
+  <h2 class="sec">How the points are counted</h2>
+  <div class="rules">
+    <div>
+      <h3>What counts as a mention</h3>
+      <p>The person's surname written out, or a citation of one of their works by its number in the project's
+        library, such as <code>[155]</code>. Co-authors each get the whole citation.</p>
+    </div>
+    <div>
+      <h3>Where it counts most</h3>
+      <ul>
+        <li><b>4 points</b>: compiler, src/ and lib/, the compiler and its library</li>
+        <li><b>3 points</b>: book, the chapters</li>
+        <li><b>2 points</b>: design, the design documents and the two guides</li>
+        <li><b>1 points</b>: notes, work orders, research notes and plans</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Why this measures significance</h3>
+      <p>A name in the compiler's source is there because a design decision rests on it. A name in a note is
+        there because someone read the paper. The page counts what the project does, so a long-cited classic
+        and a paper the compiler quietly depends on can both rise.</p>
+    </div>
+  </div>
+  <p class="fine">Only works the book cites are listed, and only the names that appear in this project's own
+    text are counted. It is a measure of this project, not of anyone's standing in the field: a paper this
+    project never needed scores nothing here. Two people who share a surname, such as the Joneses and the
+    Morrises, are counted by their citations alone, because a bare surname cannot tell them apart. A few
+    short names are counted only where they read as a citation. Black bars stand over what is not yet public.
+    Counted on 2026-12-01 from the repository; <code>node scripts/hall-of-fame.mjs</code> writes this page.</p>
+
+  <footer>
+    <span>FableScript: a dependently typed subset of JavaScript.</span>
+    <span>Counted 2026-12-01</span>
+  </footer>
+</div>
+</body>
+</html>
